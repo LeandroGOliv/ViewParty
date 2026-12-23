@@ -1,1 +1,1 @@
-export const bad: number = "text";
+export let bad = 1;debugger
