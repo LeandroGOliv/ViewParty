@@ -20,7 +20,7 @@ Run from the root:
 - `apps/web`: React and Vite, single page. It imports only types from the server and
   calls it through the client in `src/api.ts`.
 - `src/app.ts` and what it imports are type-checked by the web app too, so they must
-  not depend on Node's global types.
+  not depend on Node's global types. `apps/web/tsconfig.browser.json` enforces this.
 - In development, Vite proxies `/api` to the server. There is no CORS setup.
 - Read the decisions in [docs/adr](docs/adr) before changing the architecture, and
   add one when making a new decision.
