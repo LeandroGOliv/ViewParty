@@ -30,6 +30,21 @@ Open <http://localhost:5173>. The server listens on port 3000. To change that, c
 | `pnpm lint` | Checks lint rules and formatting |
 | `pnpm format` | Fixes formatting and safe lint problems |
 | `pnpm test` | Runs the tests |
+| `pnpm check` | Runs typecheck, lint and tests |
+
+`pnpm install` also installs a Git hook that runs `pnpm check` before each push.
+If dependencies were already up to date, pnpm skips that step: run `pnpm run prepare`
+once.
+
+## Protection of `main`
+
+CI runs typecheck, lint, tests and build on every PR. The rules of the `main` branch
+are in [.github/rulesets/main.json](.github/rulesets/main.json). An administrator
+applies them once with:
+
+```sh
+gh api repos/LeandroGOliv/ViewParty/rulesets --input .github/rulesets/main.json
+```
 
 ## Documentation
 
