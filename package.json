@@ -1,0 +1,21 @@
+{
+  "name": "viewparty",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "packageManager": "pnpm@12.8.1",
+  "engines": {
+    "node": ">=24 <25"
+  },
+  "scripts": {
+    "dev": "pnpm --parallel --filter \"./apps/*\" dev",
+    "build": "pnpm --parallel --filter \"./apps/*\" build",
+    "typecheck": "pnpm --parallel --filter \"./apps/*\" typecheck",
+    "lint": "biome check .",
+    "format": "biome check --write .",
+    "test": "pnpm --parallel --filter \"./apps/*\" test"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.11"
+  }
+}

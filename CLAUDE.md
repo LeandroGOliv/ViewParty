@@ -1,0 +1,45 @@
+# ViewParty
+
+Browser app for sharing screens and webcams between friends, in disposable rooms
+opened by link.
+
+## Commands
+
+Run from the root:
+
+- `pnpm install`: install dependencies
+- `pnpm dev`: start the web app and the server
+- `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm build`: all must pass before a PR
+- `pnpm format`: fix formatting and safe lint problems
+- `pnpm --filter @viewparty/server test`: tests of one app (or `@viewparty/web`)
+
+## Architecture
+
+- `apps/server`: Node and Hono. `src/app.ts` has the routes and exports `AppType`;
+  `src/index.ts` only opens the port.
+- `apps/web`: React and Vite, single page. It imports only types from the server and
+  calls it through the client in `src/api.ts`.
+- `src/app.ts` and what it imports are type-checked by the web app too, so they must
+  not depend on Node's global types. `apps/web/tsconfig.browser.json` enforces this.
+- In development, Vite proxies `/api` to the server. There is no CORS setup.
+- Read the decisions in [docs/adr](docs/adr) before changing the architecture, and
+  add one when making a new decision.
+- Use the terms in [GLOSSARY.md](GLOSSARY.md).
+
+## Workflow
+
+- TDD: write the test, see it fail, then write the code. Every automatable acceptance
+  criterion becomes a test.
+- One branch and one PR per issue. The repository owner reviews and merges.
+- Never commit secrets: the repository is public. List new variables in `.env.example`.
+- Never attribute work to AI in commits, PRs or texts.
+
+## Languages
+
+- English: code, commits, this file, skills, agents and technical documentation.
+- Portuguese: interface, issues and PRs.
+
+## Backlog
+
+Future ideas are issues with the `backlog` label and no milestone. When an idea is
+picked, it gains acceptance criteria and a milestone, and loses the label.

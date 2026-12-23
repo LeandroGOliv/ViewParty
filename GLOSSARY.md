@@ -1,0 +1,19 @@
+# Glossary
+
+Use these terms in code, tests and documents.
+
+- **Room:** a disposable place where participants share screens and webcams. It
+  expires some time after it becomes empty, or if nobody joins.
+- **Room code:** the long random identifier of a room, carried by its link. Knowing
+  it is enough to join.
+- **Group password:** the single password, shared by the group of friends, required
+  to create a room. It is not needed to join one.
+- **Participant:** someone connected to a room. All participants have the same
+  powers; there is no owner.
+- **Nickname:** the name a participant types when joining. It may be repeated within
+  a room and does not identify a person.
+- **Screen share:** the live video of a participant's screen, window or tab, with
+  its audio when available. It is not the webcam.
+- **Stage:** the large area of the room that highlights a stream. Each participant
+  has their own; it is not synchronized.
+- **Thumbnail:** the small version of a stream that is not on the stage.
