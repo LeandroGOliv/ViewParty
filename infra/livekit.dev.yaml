@@ -1,0 +1,16 @@
+# LiveKit for development and tests only. The keys are public: never use them on a
+# server that others can reach.
+port: 7880
+rtc:
+  tcp_port: 7881
+  # One UDP port is enough for local use and keeps the Docker port mapping simple.
+  udp_port: 7882
+  # Address given to browsers. Inside a container, LiveKit would announce an
+  # address that the browser on the host cannot reach.
+  use_external_ip: false
+  node_ip: 127.0.0.1
+room:
+  # Rooms exist only when the server creates them.
+  auto_create: false
+keys:
+  devkey: development-only-secret-never-use-in-production

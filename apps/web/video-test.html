@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <title>ViewParty: teste de vídeo</title>
+  </head>
+  <body>
+    <p id="status" role="status">Conectando…</p>
+    <button id="share" type="button" disabled>Compartilhar tela</button>
+    <p>Quadros decodificados: <span id="frames" data-testid="decoded-frames">0</span></p>
+    <video id="video" autoplay playsinline muted width="640"></video>
+    <script type="module" src="/src/video-test.ts"></script>
+  </body>
+</html>
