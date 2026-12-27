@@ -10,6 +10,8 @@ Run from the root:
 - `pnpm install`: install dependencies
 - `pnpm dev`: start the web app and the server
 - `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm build`: all must pass before a PR
+- `pnpm livekit`: start LiveKit in Docker (`pnpm livekit:stop` to stop)
+- `pnpm test:integration`, `pnpm test:e2e`: need LiveKit running; CI requires them too
 - `pnpm check`: typecheck, lint and tests. A Git hook runs it before each push
 - `pnpm format`: fix formatting and safe lint problems
 - `pnpm --filter @viewparty/server test`: tests of one app (or `@viewparty/web`)
@@ -22,6 +24,9 @@ Run from the root:
   calls it through the client in `src/api.ts`.
 - `src/app.ts` and what it imports are type-checked by the web app too, so they must
   not depend on Node's global types. `apps/web/tsconfig.browser.json` enforces this.
+- `apps/server/src/livekit.ts`: the only code that administers LiveKit. No route uses it
+  yet, because giving tokens needs the join flow.
+- `apps/web/video-test.html`: technical page for `e2e`, not part of the build.
 - In development, Vite proxies `/api` to the server. There is no CORS setup.
 - Read the decisions in [docs/adr](docs/adr) before changing the architecture, and
   add one when making a new decision.

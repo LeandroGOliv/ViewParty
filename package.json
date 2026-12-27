@@ -11,11 +11,15 @@
     "prepare": "git config core.hooksPath .githooks || exit 0",
     "dev": "pnpm --parallel --filter \"./apps/*\" dev",
     "build": "pnpm --parallel --filter \"./apps/*\" build",
-    "typecheck": "pnpm --parallel --filter \"./apps/*\" typecheck",
+    "typecheck": "pnpm --parallel --recursive typecheck",
     "lint": "biome check .",
     "format": "biome check --write .",
     "test": "node --test \"scripts/*.test.mjs\" && pnpm --parallel --filter \"./apps/*\" test",
-    "check": "pnpm typecheck && pnpm lint && pnpm test"
+    "check": "pnpm typecheck && pnpm lint && pnpm test",
+    "test:integration": "pnpm --filter @viewparty/server test:integration",
+    "test:e2e": "pnpm --filter @viewparty/e2e test:e2e",
+    "livekit": "docker compose up --detach --wait",
+    "livekit:stop": "docker compose down"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11"
