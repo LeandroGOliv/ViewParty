@@ -1,7 +1,10 @@
 import { AccessToken, RoomServiceClient } from "livekit-server-sdk";
-import type { LiveKitConfig } from "./config.ts";
+import type { LiveKitConfig, RoomLimits } from "./config.ts";
 
-export function createLiveKit({ url, apiKey, apiSecret }: LiveKitConfig) {
+export function createLiveKit(
+  { url, apiKey, apiSecret }: LiveKitConfig,
+  { maxParticipants, expirySeconds }: RoomLimits,
+) {
   // Browsers use the WebSocket address. The administration API is on the same
   // host and port, over HTTP.
   const rooms = new RoomServiceClient(
@@ -12,7 +15,13 @@ export function createLiveKit({ url, apiKey, apiSecret }: LiveKitConfig) {
 
   return {
     async createRoom(code: string): Promise<void> {
-      await rooms.createRoom({ name: code });
+      await rooms.createRoom({
+        name: code,
+        maxParticipants,
+        // Nobody joined, and everybody left.
+        emptyTimeout: expirySeconds,
+        departureTimeout: expirySeconds,
+      });
     },
 
     async roomExists(code: string): Promise<boolean> {

@@ -45,3 +45,8 @@ h2 {
   outline: 3px solid var(--color-focus);
   outline-offset: 3px;
 }
+
+/* Focused only by code, to announce a new screen. */
+h1[tabindex="-1"]:focus {
+  outline: none;
+}

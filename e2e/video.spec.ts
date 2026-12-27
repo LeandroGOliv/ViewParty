@@ -1,12 +1,10 @@
 import { randomUUID } from "node:crypto";
-import { fileURLToPath } from "node:url";
 import { expect, type Page, test } from "@playwright/test";
-import { readLiveKitConfig } from "@viewparty/server/config";
+import { readLiveKitConfig, readRoomLimits } from "@viewparty/server/config";
 import { createLiveKit } from "@viewparty/server/livekit";
 
-process.loadEnvFile(fileURLToPath(new URL("../.env.example", import.meta.url)));
 const config = readLiveKitConfig(process.env);
-const liveKit = createLiveKit(config);
+const liveKit = createLiveKit(config, readRoomLimits(process.env));
 
 async function join(page: Page, code: string, identity: string) {
   const token = await liveKit.createToken(code, identity);

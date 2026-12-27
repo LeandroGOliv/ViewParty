@@ -1,20 +1,39 @@
 import type { AppType } from "@viewparty/server";
 import { hc } from "hono/client";
 
-const HEALTH_TIMEOUT_MS = 5000;
+const TIMEOUT_MS = 10_000;
 
-export const api = hc<AppType>("/");
+const api = hc<AppType>("/");
 
-export async function isServerAvailable(): Promise<boolean> {
+export type CreateRoomResult =
+  | { status: "created"; code: string }
+  | { status: "wrong_password" }
+  | { status: "too_many_attempts"; minutes: number }
+  | { status: "unavailable" };
+
+export async function createRoom(password: string): Promise<CreateRoomResult> {
   try {
-    const response = await api.api.health.$get(undefined, {
-      init: { signal: AbortSignal.timeout(HEALTH_TIMEOUT_MS) },
-    });
-    if (!response.ok) return false;
+    const response = await api.api.rooms.$post(
+      { json: { password } },
+      { init: { signal: AbortSignal.timeout(TIMEOUT_MS) } },
+    );
 
-    const { status } = await response.json();
-    return status === "ok";
+    switch (response.status) {
+      case 201:
+        return { status: "created", code: (await response.json()).code };
+      case 401:
+        return { status: "wrong_password" };
+      case 429: {
+        const { retryAfterSeconds } = await response.json();
+        return {
+          status: "too_many_attempts",
+          minutes: Math.ceil(retryAfterSeconds / 60),
+        };
+      }
+      default:
+        return { status: "unavailable" };
+    }
   } catch {
-    return false;
+    return { status: "unavailable" };
   }
 }

@@ -1,5 +1,10 @@
 import { expect, it } from "vitest";
-import { readLiveKitConfig, readPort } from "./config.ts";
+import {
+  readGroupPassword,
+  readLiveKitConfig,
+  readPort,
+  readRoomLimits,
+} from "./config.ts";
 
 it("uses port 3000 when PORT is absent or empty", () => {
   expect(readPort({})).toBe(3000);
@@ -34,3 +39,34 @@ it.each(Object.keys(liveKitEnv))("requires %s", (name) => {
   );
   expect(() => readLiveKitConfig({ ...liveKitEnv, [name]: "" })).toThrow(name);
 });
+
+it("requires the group password", () => {
+  expect(readGroupPassword({ GROUP_PASSWORD: "abc" })).toBe("abc");
+  expect(() => readGroupPassword({})).toThrow("GROUP_PASSWORD");
+  expect(() => readGroupPassword({ GROUP_PASSWORD: "" })).toThrow(
+    "GROUP_PASSWORD",
+  );
+});
+
+it("limits a room to 6 people and 30 minutes by default", () => {
+  expect(readRoomLimits({})).toEqual({
+    maxParticipants: 6,
+    expirySeconds: 1800,
+  });
+});
+
+it("reads the limits of a room", () => {
+  expect(
+    readRoomLimits({ ROOM_MAX_PARTICIPANTS: "3", ROOM_EXPIRY_SECONDS: "5" }),
+  ).toEqual({ maxParticipants: 3, expirySeconds: 5 });
+});
+
+it.each(["ROOM_MAX_PARTICIPANTS", "ROOM_EXPIRY_SECONDS"])(
+  "rejects an invalid %s",
+  (name) => {
+    // LiveKit reads 0 as "no limit".
+    for (const value of ["0", "-1", "1.5", "abc"]) {
+      expect(() => readRoomLimits({ [name]: value })).toThrow(name);
+    }
+  },
+);
