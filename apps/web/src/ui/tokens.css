@@ -1,0 +1,52 @@
+/* Based on the Omni editor theme. Names say what a value is for, not what it looks
+   like, so that a light theme can replace the colors later. */
+:root {
+  color-scheme: dark;
+
+  --color-background: #191622;
+  --color-surface: #252131;
+  --color-raised: #41414d;
+  --color-border: #8577ad;
+  --color-text: #e1e1e6;
+  --color-text-muted: #b9b3cc;
+  --color-accent: #67e480;
+  --color-on-accent: #04260d;
+  --color-danger: #ffb4a3;
+  --color-focus: #ffffff;
+
+  --color-sofa: #d65aa3;
+  --color-sofa-light: #ff79c6;
+
+  /* One per participant of a full room. */
+  --color-person-1: #ff9b85;
+  --color-person-2: #8fd694;
+  --color-person-3: #c7a6ff;
+  --color-person-4: #7cc8ff;
+  --color-person-5: #ffb3d1;
+  --color-person-6: #ffd166;
+  --color-on-person: #1b1111;
+
+  --font-display: "Baloo 2 Variable", system-ui, sans-serif;
+  --font-body: "Nunito Sans Variable", system-ui, sans-serif;
+
+  --text-small: 0.875rem;
+  --text-body: 1rem;
+  --text-lead: 1.15rem;
+  --text-heading: 1.5rem;
+  --text-title: clamp(2.8rem, 6vw, 5rem);
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-12: 3rem;
+
+  --radius-small: 0.5rem;
+  --radius-medium: 1.125rem;
+  --radius-large: 1.75rem;
+
+  /* Smallest comfortable touch target. */
+  --size-control: 2.75rem;
+}

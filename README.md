@@ -56,7 +56,7 @@ pnpm test:e2e
 | `pnpm format` | Fixes formatting and safe lint problems |
 | `pnpm test` | Runs the unit tests |
 | `pnpm test:integration` | Tests the server against LiveKit |
-| `pnpm test:e2e` | Tests video between two browsers |
+| `pnpm test:e2e` | Tests video between two browsers, and the basic components |
 | `pnpm check` | Runs typecheck, lint and unit tests |
 
 `pnpm install` also installs a Git hook that runs `pnpm check` before each push.

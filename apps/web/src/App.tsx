@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { isServerAvailable } from "./api.ts";
+import { Notice } from "./ui/Notice.tsx";
 
 const MESSAGES = {
   checking: "Verificando o servidor…",
@@ -23,7 +24,7 @@ export function App() {
   return (
     <main>
       <h1>ViewParty</h1>
-      <p role="status">{MESSAGES[state]}</p>
+      <Notice>{MESSAGES[state]}</Notice>
     </main>
   );
 }
