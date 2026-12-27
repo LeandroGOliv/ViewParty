@@ -26,7 +26,7 @@ const receivedHeight = (page: Page) =>
     .evaluate((element: HTMLVideoElement) => element.videoHeight);
 
 test("the quality changes without interrupting who watches", {
-  tag: "@network",
+  tag: "@alone",
 }, async ({ browser }) => {
   test.setTimeout(120_000);
   const code = await createRoom();
@@ -71,7 +71,7 @@ test("the quality changes without interrupting who watches", {
 });
 
 test("a slow connection gets the small version, and the others do not", {
-  tag: "@network",
+  tag: "@alone",
 }, async ({ browser }) => {
   test.setTimeout(100_000);
   const code = await createRoom();
