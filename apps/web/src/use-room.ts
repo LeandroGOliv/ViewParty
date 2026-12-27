@@ -1,4 +1,4 @@
-import { type Participant, type Room, RoomEvent } from "livekit-client";
+import { type Participant, type Room, RoomEvent, Track } from "livekit-client";
 import { useEffect, useReducer, useRef, useState } from "react";
 import { assignColors } from "./colors.ts";
 
@@ -7,6 +7,15 @@ const PEOPLE_EVENTS = [
   RoomEvent.ParticipantDisconnected,
   RoomEvent.ParticipantNameChanged,
   RoomEvent.Reconnected,
+];
+
+const STREAM_EVENTS = [
+  RoomEvent.TrackPublished,
+  RoomEvent.TrackUnpublished,
+  RoomEvent.TrackSubscribed,
+  RoomEvent.TrackUnsubscribed,
+  RoomEvent.LocalTrackPublished,
+  RoomEvent.LocalTrackUnpublished,
 ];
 
 export type Person = {
@@ -56,6 +65,24 @@ export function usePeople(room: Room): Person[] {
     isMe: participant === room.localParticipant,
     color: colors.current.get(participant.identity) ?? 1,
   }));
+}
+
+export type Stream = {
+  person: Person;
+  /** Missing while it is on the way. */
+  track: Track | undefined;
+};
+
+/** The screens on air, in the order of their people. */
+export function useScreens(room: Room, people: Person[]): Stream[] {
+  useRoomEvents(room, STREAM_EVENTS);
+
+  return people.flatMap((person) => {
+    const publication = person.participant.getTrackPublication(
+      Track.Source.ScreenShare,
+    );
+    return publication ? [{ person, track: publication.track }] : [];
+  });
 }
 
 export function useReconnecting(room: Room): boolean {

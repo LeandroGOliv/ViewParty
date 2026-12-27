@@ -32,12 +32,13 @@ Run from the root:
 - `apps/web/src/Door.tsx`: layout of the screens before and after the room.
 - `apps/web/src/RoomPage.tsx`: everything that can happen to a visit to a room.
   `RoomView.tsx` is the room itself, and `use-room.ts` turns LiveKit events into state.
+- `apps/web/src/screen-share.ts`: capture and publishing options of a screen.
 - `apps/web/src/storage.ts`: what the browser remembers. `seat.ts` is about the tab only.
 - `apps/web/src/fake-room.ts`: a LiveKit room for unit tests.
 - `apps/web/src/ui`: design tokens and basic components. Use the tokens of `tokens.css`
   instead of fixed colors, sizes and fonts.
-- `apps/web/video-test.html` and `apps/web/ui-test.html`: technical pages for `e2e`, not
-  part of the build. The second one shows the basic components.
+- `apps/web/ui-test.html`: technical page for `e2e` that shows the basic components. It is
+  not part of the build.
 - In development, Vite proxies `/api` to the server. There is no CORS setup.
 - Read the decisions in [docs/adr](docs/adr) before changing the architecture, and
   add one when making a new decision.

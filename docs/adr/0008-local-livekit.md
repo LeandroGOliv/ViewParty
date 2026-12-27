@@ -18,10 +18,12 @@ product screens and the group password exist.
   technical page that is left out of the production build.
 - No route gives tokens until the group password and the join flow exist.
 
+Since issue #8 the end-to-end tests use the product screens, and the technical page no
+longer exists.
+
 ## Consequences
 
 - Development of streaming features needs Docker, or the official LiveKit binary with
   the same configuration file.
-- The technical page cannot be used by hand without a token.
 - LiveKit announces `127.0.0.1`, so other devices on the network cannot receive video
   from it.
