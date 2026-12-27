@@ -12,38 +12,76 @@ import { Button } from "./ui/Button.tsx";
 import { Notice } from "./ui/Notice.tsx";
 import { TextField } from "./ui/TextField.tsx";
 
-type View = "entrance" | "full" | "gone";
+type View =
+  | { name: "entrance"; refusal?: "invalid_nickname" | "unavailable" }
+  | { name: "entering" | "full" | "gone" }
+  | { name: "room" };
 
-export function RoomPage({ code }: { code: string }) {
-  const [view, setView] = useState<View>("entrance");
-  const [room, setRoom] = useState<Room>();
-  const connection = useRef<Room>(undefined);
-  const present = useRef(false);
+/** What this page holds, and has to let go when it closes. */
+type Visit = { open: boolean; room?: Room };
 
+type Props = {
+  code: string;
+  /** Of who has just created the room, and so enters without being asked. */
+  nickname?: string | undefined;
+};
+
+export function RoomPage({ code, nickname }: Props) {
+  const [view, setView] = useState<View>(() =>
+    nickname === undefined ? { name: "entrance" } : { name: "entering" },
+  );
+  const [busy, setBusy] = useState(false);
+  const visit = useRef<Visit>({ open: false });
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs once per page.
   useEffect(() => {
-    present.current = true;
+    const current: Visit = { open: true };
+    visit.current = current;
+    if (nickname !== undefined) enter(nickname);
     return () => {
-      present.current = false;
-      connection.current?.disconnect();
+      current.open = false;
+      current.room?.disconnect();
     };
-  }, []);
+  }, [code]);
 
-  function keep(entered: Room) {
-    // The person may have left the page while it was connecting.
-    if (!present.current) {
-      entered.disconnect();
+  async function enter(nickname: string) {
+    const current = visit.current;
+    setBusy(true);
+    const result = await enterRoom(code, nickname);
+    if (!current.open) {
+      // The person left the page while it was connecting.
+      if (result.status === "entered") result.room.disconnect();
       return;
     }
-    connection.current = entered;
-    setRoom(entered);
+    setBusy(false);
+    if (result.status === "entered") {
+      current.room = result.room;
+      remember("nickname", nickname);
+      setView({ name: "room" });
+    } else if (result.status === "full" || result.status === "gone") {
+      setView({ name: result.status });
+    } else {
+      setView({ name: "entrance", refusal: result.status });
+    }
   }
 
-  if (room) {
+  if (view.name === "entering") {
+    return (
+      <Door
+        key="entering"
+        title="Entrando na sala…"
+        text="Só um instante."
+        seats={0}
+      />
+    );
+  }
+
+  if (view.name === "room") {
     return (
       <Door
         key="room"
         title="Você está na sala"
-        text="Mande o link para os amigos."
+        text="Mande o link para os amigos. A sala some 30 minutos depois de ficar vazia."
         seats={1}
         focusTitle
       >
@@ -52,7 +90,7 @@ export function RoomPage({ code }: { code: string }) {
     );
   }
 
-  if (view === "gone") {
+  if (view.name === "gone") {
     return (
       <Door
         key="gone"
@@ -68,7 +106,7 @@ export function RoomPage({ code }: { code: string }) {
     );
   }
 
-  if (view === "full") {
+  if (view.name === "full") {
     return (
       <Door
         key="full"
@@ -77,7 +115,7 @@ export function RoomPage({ code }: { code: string }) {
         seats={6}
         focusTitle
       >
-        <Button variant="primary" onClick={() => setView("entrance")}>
+        <Button variant="primary" onClick={() => setView({ name: "entrance" })}>
           Tentar de novo
         </Button>
         <Button onClick={() => navigate("/")}>Criar outra sala</Button>
@@ -85,23 +123,32 @@ export function RoomPage({ code }: { code: string }) {
     );
   }
 
-  return <Entrance code={code} onEnter={keep} onRefuse={setView} />;
+  return (
+    <Entrance
+      code={code}
+      busy={busy}
+      refusal={view.name === "entrance" ? view.refusal : undefined}
+      onEnter={enter}
+      onRefuse={(name) => setView({ name })}
+    />
+  );
 }
 
 type EntranceProps = {
   code: string;
-  onEnter: (room: Room) => void;
+  busy: boolean;
+  refusal: "invalid_nickname" | "unavailable" | undefined;
+  onEnter: (nickname: string) => void;
   onRefuse: (view: "full" | "gone") => void;
 };
 
-function Entrance({ code, onEnter, onRefuse }: EntranceProps) {
+function Entrance({ code, busy, refusal, onEnter, onRefuse }: EntranceProps) {
   const [seats, setSeats] = useState(0);
-  const [busy, setBusy] = useState(false);
-  const [nicknameError, setNicknameError] = useState<string>();
-  const [failed, setFailed] = useState(false);
+  const [problem, setProblem] = useState<string>();
   const [savedNickname] = useState(() => recall("nickname") ?? "");
   const field = useRef<HTMLInputElement>(null);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: checks once per visit.
   useEffect(() => {
     let active = true;
     checkRoom(code).then((room) => {
@@ -115,45 +162,26 @@ function Entrance({ code, onEnter, onRefuse }: EntranceProps) {
     return () => {
       active = false;
     };
-  }, [code, onRefuse]);
+  }, [code]);
 
-  function refuseNickname(problem: string) {
-    setNicknameError(problem);
-    field.current?.focus();
-  }
+  const nicknameError =
+    problem ??
+    (refusal === "invalid_nickname" && !busy
+      ? "Este apelido não pode ser usado. Tente outro."
+      : undefined);
+  useEffect(() => {
+    if (nicknameError) field.current?.focus();
+  }, [nicknameError]);
 
-  async function submit(event: FormEvent) {
+  function submit(event: FormEvent) {
     event.preventDefault();
     if (busy) return;
 
     const nickname = (field.current?.value ?? "").trim();
-    const problem = findNicknameProblem(nickname);
-    setFailed(false);
-    setNicknameError(undefined);
-    if (problem) {
-      refuseNickname(problem);
-      return;
-    }
-
-    setBusy(true);
-    const result = await enterRoom(code, nickname);
-    setBusy(false);
-
-    switch (result.status) {
-      case "entered":
-        remember("nickname", nickname);
-        onEnter(result.room);
-        break;
-      case "full":
-      case "gone":
-        onRefuse(result.status);
-        break;
-      case "invalid_nickname":
-        refuseNickname("Este apelido não pode ser usado. Tente outro.");
-        break;
-      case "unavailable":
-        setFailed(true);
-    }
+    const found = findNicknameProblem(nickname);
+    setProblem(found);
+    if (found) field.current?.focus();
+    else onEnter(nickname);
   }
 
   return (
@@ -174,7 +202,7 @@ function Entrance({ code, onEnter, onRefuse }: EntranceProps) {
           {busy ? "Entrando…" : "Entrar"}
         </Button>
       </form>
-      {failed && (
+      {refusal === "unavailable" && !busy && (
         <Notice tone="error">
           Não foi possível entrar na sala. Confira sua conexão e tente de novo.
         </Notice>

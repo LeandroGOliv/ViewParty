@@ -9,7 +9,7 @@ type Props = {
   seats: number;
   /** For screens that replace another one, so that screen readers notice. */
   focusTitle?: boolean;
-  children: ReactNode;
+  children?: ReactNode;
 };
 
 /** The screens before and after the room. */
@@ -31,7 +31,7 @@ export function Door({ title, text, seats, focusTitle, children }: Props) {
         </div>
         <Sofa seats={seats} />
       </div>
-      <div className={styles.panel}>{children}</div>
+      {children && <div className={styles.panel}>{children}</div>}
     </main>
   );
 }

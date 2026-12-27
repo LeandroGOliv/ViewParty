@@ -8,13 +8,11 @@ test("a new room is entered by its link, without asking for devices", async ({
   page,
 }) => {
   await page.goto("/");
+  await page.getByLabel("Seu apelido").fill("Ana");
   await page
     .getByLabel("Senha do grupo")
     .fill(process.env.GROUP_PASSWORD ?? "");
   await page.getByRole("button", { name: "Criar sala" }).click();
-  await page.getByRole("button", { name: "Entrar na sala" }).click();
-  await page.getByLabel("Seu apelido").fill("Ana");
-  await page.getByRole("button", { name: "Entrar" }).click();
   await expect(title(page)).toHaveText("Você está na sala");
 
   const friend = await newPerson(browser);

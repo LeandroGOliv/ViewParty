@@ -1,34 +1,47 @@
-import { type FormEvent, useRef, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { type CreateRoomResult, createRoom } from "./api.ts";
 import styles from "./Door.module.css";
 import { Door } from "./Door.tsx";
-import { Invite } from "./Invite.tsx";
-import { navigate, roomPath } from "./route.ts";
+import { findNicknameProblem } from "./nickname.ts";
 import { forget, recall, remember } from "./storage.ts";
 import { Button } from "./ui/Button.tsx";
 import { Notice } from "./ui/Notice.tsx";
 import { TextField } from "./ui/TextField.tsx";
 
-export function Home() {
+type Props = { onCreate: (code: string, nickname: string) => void };
+
+export function Home({ onCreate }: Props) {
   const [savedPassword, setSavedPassword] = useState(() =>
     recall("groupPassword"),
   );
-  const [code, setCode] = useState<string>();
+  const [savedNickname] = useState(() => recall("nickname") ?? "");
   const [busy, setBusy] = useState(false);
+  const [nicknameError, setNicknameError] = useState<string>();
   const [passwordError, setPasswordError] = useState<string>();
   const [problem, setProblem] = useState<string>();
-  const field = useRef<HTMLInputElement>(null);
+  const nicknameField = useRef<HTMLInputElement>(null);
+  const passwordField = useRef<HTMLInputElement>(null);
+  const present = useRef(false);
+
+  useEffect(() => {
+    present.current = true;
+    return () => {
+      present.current = false;
+    };
+  }, []);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (busy) return;
 
-    const password = savedPassword ?? field.current?.value ?? "";
+    const nickname = (nicknameField.current?.value ?? "").trim();
+    const nicknameProblem = findNicknameProblem(nickname);
+    const password = savedPassword ?? passwordField.current?.value ?? "";
     setProblem(undefined);
-    setPasswordError(undefined);
-    if (!password) {
-      setPasswordError("Digite a senha do grupo.");
-      field.current?.focus();
+    setNicknameError(nicknameProblem);
+    setPasswordError(password ? undefined : "Digite a senha do grupo.");
+    if (nicknameProblem || !password) {
+      (nicknameProblem ? nicknameField : passwordField).current?.focus();
       return;
     }
 
@@ -38,7 +51,9 @@ export function Home() {
 
     if (result.status === "created") {
       remember("groupPassword", password);
-      setCode(result.code);
+      remember("nickname", nickname);
+      // The person may have left the page in the meantime.
+      if (present.current) onCreate(result.code, nickname);
     } else if (result.status === "wrong_password") {
       forget("groupPassword");
       setSavedPassword(null);
@@ -47,27 +62,10 @@ export function Home() {
           ? "Senha incorreta. Confira com o grupo e tente de novo."
           : "A senha do grupo mudou. Digite a nova.",
       );
-      field.current?.focus();
+      passwordField.current?.focus();
     } else {
       setProblem(explain(result));
     }
-  }
-
-  if (code) {
-    return (
-      <Door
-        key="created"
-        title="Sala criada"
-        text="Mande o link para os amigos. A sala some 30 minutos depois de ficar vazia."
-        seats={1}
-        focusTitle
-      >
-        <Invite code={code} />
-        <Button variant="primary" onClick={() => navigate(roomPath(code))}>
-          Entrar na sala
-        </Button>
-      </Door>
-    );
   }
 
   return (
@@ -77,9 +75,16 @@ export function Home() {
       seats={3}
     >
       <form className={styles.form} onSubmit={submit} noValidate>
+        <TextField
+          ref={nicknameField}
+          label="Seu apelido"
+          defaultValue={savedNickname}
+          autoComplete="nickname"
+          error={nicknameError}
+        />
         {savedPassword === null && (
           <TextField
-            ref={field}
+            ref={passwordField}
             label="Senha do grupo"
             type="password"
             autoComplete="current-password"

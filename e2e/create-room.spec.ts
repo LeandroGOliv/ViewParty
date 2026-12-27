@@ -2,17 +2,18 @@ import { expect, test } from "@playwright/test";
 
 const PASSWORD = process.env.GROUP_PASSWORD ?? "";
 
-test("a room is created, its link is copied and the password is remembered", async ({
+test("a new room opens directly, and the next one asks for nothing", async ({
   context,
   page,
 }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.goto("/");
 
+  await page.getByLabel("Seu apelido").fill("Ana");
   await page.getByLabel("Senha do grupo").fill(PASSWORD);
   await page.keyboard.press("Enter");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    "Sala criada",
+    "Você está na sala",
   );
 
   await page.getByRole("button", { name: "Copiar link" }).click();
@@ -21,16 +22,18 @@ test("a room is created, its link is copied and the password is remembered", asy
   expect(link).toMatch(/^http:\/\/localhost:5174\/s\/[\w-]{22}$/);
 
   await page.goto("/");
+  await expect(page.getByLabel("Seu apelido")).toHaveValue("Ana");
   await expect(page.getByLabel("Senha do grupo")).toBeHidden();
   await page.getByRole("button", { name: "Criar sala" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    "Sala criada",
+    "Você está na sala",
   );
 });
 
 test("a wrong password is refused", async ({ page }) => {
   await page.goto("/");
 
+  await page.getByLabel("Seu apelido").fill("Ana");
   await page.getByLabel("Senha do grupo").fill("errada");
   await page.getByRole("button", { name: "Criar sala" }).click();
 
