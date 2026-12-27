@@ -15,9 +15,20 @@
   user-select: all;
 }
 
+.compact {
+  align-items: center;
+  margin-left: auto;
+}
+
 .message {
   flex-basis: 100%;
   min-height: 1.5em;
   color: var(--color-text-muted);
   font-size: var(--text-small);
+}
+
+.compact .message {
+  flex-basis: auto;
+  order: -1;
+  min-height: 0;
 }

@@ -1,15 +1,33 @@
 // A LiveKit room for unit tests: it only keeps state and emits events.
-import type { Room, RoomEvent } from "livekit-client";
+import type { Room, RoomEvent, Track } from "livekit-client";
 import { vi } from "vitest";
 
 type Listener = (...args: unknown[]) => void;
 
+function createParticipant(identity: string, name: string, joinedAt: number) {
+  const publications = new Map<string, object>();
+  return {
+    identity,
+    name,
+    joinedAt: new Date(joinedAt),
+    publications,
+    getTrackPublication: (source: string) => publications.get(source),
+  };
+}
+
+export type FakeTrack = ReturnType<typeof createFakeTrack>;
+
+export function createFakeTrack() {
+  return { attach: vi.fn(), detach: vi.fn() };
+}
+
 export function createFakeRoom(nickname = "Ana") {
   const listeners = new Map<string, Set<Listener>>();
-  const remoteParticipants = new Map<string, object>();
+  const me = createParticipant("me", nickname, 1);
+  const remoteParticipants = new Map<string, typeof me>();
 
   const room = {
-    localParticipant: { identity: "me", name: nickname, joinedAt: new Date(1) },
+    localParticipant: me,
     remoteParticipants,
     on(event: string, listener: Listener) {
       listeners.set(event, (listeners.get(event) ?? new Set()).add(listener));
@@ -29,11 +47,17 @@ export function createFakeRoom(nickname = "Ana") {
       for (const listener of listeners.get(event) ?? []) listener(...args);
     },
     add(identity: string, name: string, joinedAt = 2) {
-      remoteParticipants.set(identity, {
+      remoteParticipants.set(
         identity,
-        name,
-        joinedAt: new Date(joinedAt),
-      });
+        createParticipant(identity, name, joinedAt),
+      );
+    },
+    /** Publishes a track. Returns how to end it. */
+    publish(identity: string, source: Track.Source, track = createFakeTrack()) {
+      const participant =
+        identity === "me" ? me : remoteParticipants.get(identity);
+      participant?.publications.set(source, { track });
+      return () => participant?.publications.delete(source);
     },
     remove(identity: string) {
       remoteParticipants.delete(identity);

@@ -3,7 +3,13 @@ import styles from "./Invite.module.css";
 import { roomPath } from "./route.ts";
 import { Button } from "./ui/Button.tsx";
 
-export function Invite({ code }: { code: string }) {
+type Props = {
+  code: string;
+  /** Only the button, for places where the link itself does not fit. */
+  compact?: boolean;
+};
+
+export function Invite({ code, compact }: Props) {
   const [message, setMessage] = useState("");
   const link = location.origin + roomPath(code);
 
@@ -13,13 +19,17 @@ export function Invite({ code }: { code: string }) {
       await navigator.clipboard.writeText(link);
       setMessage("Link copiado.");
     } catch {
-      setMessage("O navegador não deixou copiar. Selecione o link.");
+      setMessage(
+        compact
+          ? "O navegador não deixou copiar. Use o endereço desta página."
+          : "O navegador não deixou copiar. Selecione o link.",
+      );
     }
   }
 
   return (
-    <div className={styles.invite}>
-      <p className={styles.link}>{link}</p>
+    <div className={`${styles.invite} ${compact ? styles.compact : ""}`}>
+      {!compact && <p className={styles.link}>{link}</p>}
       <Button onClick={copy}>Copiar link</Button>
       <p role="status" className={styles.message}>
         {message}
