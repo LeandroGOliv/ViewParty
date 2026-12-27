@@ -48,9 +48,9 @@ const trackStates = (page: Page) =>
     }));
   });
 
-test("the six people use their cameras at the same time", async ({
-  browser,
-}) => {
+test("the six people use their cameras at the same time", {
+  tag: "@alone",
+}, async ({ browser }) => {
   test.setTimeout(120_000);
   const code = await createRoom();
   const names = ["Ana", "Bia", "Caio", "Duda", "Rafa", "Nando"];
@@ -67,9 +67,9 @@ test("the six people use their cameras at the same time", async ({
   );
 });
 
-test("a camera goes together with a screen, in a smaller version", async ({
-  browser,
-}) => {
+test("a camera goes together with a screen, in a smaller version", {
+  tag: "@alone",
+}, async ({ browser }) => {
   test.setTimeout(60_000);
   const code = await createRoom();
   const ana = await newPerson(browser);
