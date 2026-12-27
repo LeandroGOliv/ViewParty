@@ -43,7 +43,12 @@ export async function startScreenShare(
         systemAudio: "include",
       },
       {
-        screenShareEncoding: { maxBitrate, maxFramerate: frameRate },
+        screenShareEncoding: {
+          maxBitrate,
+          maxFramerate: frameRate,
+          // The cameras use the lowest one.
+          priority: "medium",
+        },
         degradationPreference: "maintain-framerate",
         simulcast: true,
         screenShareSimulcastLayers: [

@@ -8,6 +8,14 @@ import {
 } from "@testing-library/react";
 import { RoomEvent, Track } from "livekit-client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import {
+  canUseCamera,
+  findCurrentCamera,
+  listCameras,
+  startCamera,
+  stopCamera,
+  switchCamera,
+} from "./camera.ts";
 import { createFakeRoom, createFakeTrack } from "./fake-room.ts";
 import { changeQuality } from "./quality.ts";
 import { RoomView } from "./RoomView.tsx";
@@ -18,6 +26,14 @@ import {
   stopScreenShare,
 } from "./screen-share.ts";
 
+vi.mock("./camera.ts", () => ({
+  canUseCamera: vi.fn(),
+  findCurrentCamera: vi.fn(),
+  listCameras: vi.fn(),
+  startCamera: vi.fn(),
+  stopCamera: vi.fn(),
+  switchCamera: vi.fn(),
+}));
 vi.mock("./quality.ts", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./quality.ts")>()),
   changeQuality: vi.fn(async () => {}),
@@ -35,6 +51,12 @@ beforeEach(() => {
   HTMLDialogElement.prototype.showModal = function () {
     this.open = true;
   };
+  vi.mocked(canUseCamera).mockReturnValue(true);
+  vi.mocked(listCameras).mockResolvedValue([{ id: "a", name: "Integrada" }]);
+  vi.mocked(startCamera).mockReset();
+  vi.mocked(startCamera).mockResolvedValue("started");
+  vi.mocked(stopCamera).mockReset();
+  vi.mocked(switchCamera).mockResolvedValue("started");
   vi.mocked(canCaptureSound).mockReturnValue(true);
   vi.mocked(canShareScreen).mockReturnValue(true);
   vi.mocked(startScreenShare).mockReset();
@@ -417,4 +439,113 @@ it("remembers the quality, and changes it while sharing", async () => {
   cleanup();
   render(<RoomView room={room} code="abc" onLeave={() => {}} />);
   expect(quality().value).toBe("720p30");
+});
+
+const cameraOf = (nickname: string) =>
+  screen.queryByRole("figure", { name: `Câmera de ${nickname}` });
+const cameraButton = () =>
+  screen.getByRole("button", { name: /^(Ligar|Desligar) câmera$/ });
+
+it("shows the cameras of everyone, next to the screens", () => {
+  const { add, emit, publish } = setup();
+  act(() => {
+    add("bia", "Bia");
+    publish("bia", Track.Source.ScreenShare);
+    publish("bia", Track.Source.Camera);
+    publish("me", Track.Source.Camera);
+    emit(RoomEvent.TrackSubscribed);
+  });
+
+  expect(screenOf("Bia")).not.toBeNull();
+  expect(cameraOf("Bia")).not.toBeNull();
+  expect(cameraOf("Bia")?.textContent).not.toMatch(/som/i);
+  expect(cameraOf("Ana (você)")).not.toBeNull();
+});
+
+it("does not count cameras as screens", () => {
+  const { add, emit, publish } = setup();
+  act(() => {
+    add("bia", "Bia");
+    add("caio", "Caio");
+    publish("bia", Track.Source.Camera);
+    publish("caio", Track.Source.Camera);
+    emit(RoomEvent.TrackSubscribed);
+  });
+
+  expect(shareButton()?.getAttribute("aria-disabled")).toBeNull();
+});
+
+it("hides a camera that stopped by itself, for example unplugged", () => {
+  const { emit, publish } = setup();
+  act(() => {
+    publish("me", Track.Source.Camera, createFakeTrack(), true);
+    emit(RoomEvent.TrackMuted);
+  });
+
+  expect(cameraOf("Ana (você)")).toBeNull();
+  expect(cameraButton().textContent).toBe("Ligar câmera");
+});
+
+it("turns the camera on and off, starting always off", async () => {
+  const { emit, publish, room } = setup();
+  expect(cameraButton().textContent).toBe("Ligar câmera");
+  expect(startCamera).not.toHaveBeenCalled();
+
+  await act(async () => fireEvent.click(cameraButton()));
+  expect(startCamera).toHaveBeenCalledExactlyOnceWith(room);
+
+  await act(async () => {
+    publish("me", Track.Source.Camera);
+    emit(RoomEvent.LocalTrackPublished);
+  });
+  expect(cameraButton().textContent).toBe("Desligar câmera");
+  // There is only one, so there is nothing to choose.
+  expect(screen.queryByLabelText("Câmera")).toBeNull();
+
+  await act(async () => fireEvent.click(cameraButton()));
+  expect(stopCamera).toHaveBeenCalledExactlyOnceWith(room);
+});
+
+it("lets the person choose among many cameras", async () => {
+  vi.mocked(listCameras).mockResolvedValue([
+    { id: "a", name: "Integrada" },
+    { id: "b", name: "USB" },
+  ]);
+  const { emit, publish, room } = setup();
+  vi.mocked(findCurrentCamera).mockResolvedValue("a");
+  await act(async () => {
+    publish("me", Track.Source.Camera);
+    emit(RoomEvent.LocalTrackPublished);
+  });
+
+  const select = await screen.findByLabelText<HTMLSelectElement>("Câmera");
+  expect(select.value).toBe("a");
+  await act(async () => {
+    fireEvent.change(select, { target: { value: "b" } });
+  });
+  expect(switchCamera).toHaveBeenCalledExactlyOnceWith(room, "b");
+  expect(select.value).toBe("b");
+});
+
+it.each([
+  ["denied", /bloqueou a câmera.*Libere/],
+  ["missing", /^Nenhuma câmera foi encontrada/],
+  ["busy", /outro programa/],
+  ["failed", /^Não foi possível ligar a câmera/],
+] as const)("explains that the camera is %s", async (result, message) => {
+  vi.mocked(startCamera).mockResolvedValueOnce(result);
+  setup();
+
+  await act(async () => fireEvent.click(cameraButton()));
+  expect(screen.getByRole("alert").textContent).toMatch(message);
+
+  await act(async () => fireEvent.click(cameraButton()));
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
+it("does not offer the camera where the browser has none", () => {
+  vi.mocked(canUseCamera).mockReturnValue(false);
+  setup();
+
+  expect(screen.queryByRole("button", { name: "Ligar câmera" })).toBeNull();
 });

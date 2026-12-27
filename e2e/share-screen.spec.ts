@@ -18,11 +18,11 @@ test("a screen reaches who is there and who arrives later, until it stops", asyn
   const viewer = await join(browser, code, "Bia");
 
   await share(streamer);
-  await expectToPlay(viewer, "Ana");
-  await expectToPlay(streamer, "Ana (você)");
+  await expectToPlay(screenOf(viewer, "Ana"));
+  await expectToPlay(screenOf(streamer, "Ana (você)"));
 
   const late = await join(browser, code, "Caio");
-  await expectToPlay(late, "Ana");
+  await expectToPlay(screenOf(late, "Ana"));
 
   await streamer.getByRole("button", { name: "Parar tela" }).click();
   for (const [page, name] of [
@@ -86,7 +86,7 @@ test("a third person waits for one of the two screens to end", async ({
   await ana.getByRole("button", { name: "Parar tela" }).click();
   await expect(button).not.toHaveAttribute("aria-disabled");
   await share(caio);
-  await expectToPlay(bia, "Caio");
+  await expectToPlay(screenOf(bia, "Caio"));
 });
 
 test("the screen disappears when who shares it leaves", async ({ browser }) => {
@@ -130,5 +130,5 @@ test("a browser that cannot capture a screen still watches", async ({
   ).toBeHidden();
 
   await share(await join(browser, code, "Ana"));
-  await expectToPlay(viewer, "Ana");
+  await expectToPlay(screenOf(viewer, "Ana"));
 });

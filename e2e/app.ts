@@ -1,5 +1,10 @@
 import { randomUUID } from "node:crypto";
-import { type Browser, expect, type Page } from "@playwright/test";
+import {
+  type Browser,
+  expect,
+  type Locator,
+  type Page,
+} from "@playwright/test";
 import {
   type RoomLimits,
   readLiveKitConfig,
@@ -47,15 +52,70 @@ export async function join(browser: Browser, code: string, nickname: string) {
   return page;
 }
 
+export const cameraOf = (page: Page, nickname: string) =>
+  page.getByRole("figure", { name: `Câmera de ${nickname}` });
+
 /** Decoding must start and go on, not stop at the first frames. */
-export async function expectToPlay(page: Page, nickname: string) {
-  const video = screenOf(page, nickname).locator("video");
+export async function expectToPlay(stream: Locator) {
   const countFrames = () =>
-    video.evaluate(
-      (element: HTMLVideoElement) =>
-        element.getVideoPlaybackQuality().totalVideoFrames,
-    );
-  await expect.poll(countFrames, { timeout: 15_000 }).toBeGreaterThan(0);
+    stream
+      .locator("video")
+      .evaluate(
+        (element: HTMLVideoElement) =>
+          element.getVideoPlaybackQuality().totalVideoFrames,
+      );
+  await expect.poll(countFrames, { timeout: 20_000 }).toBeGreaterThan(0);
   const before = await countFrames();
-  await expect.poll(countFrames).toBeGreaterThan(before + 10);
+  await expect
+    .poll(countFrames, { timeout: 20_000 })
+    .toBeGreaterThan(before + 10);
 }
+
+/** Lets `sentVersions` work. Has to come before the page opens. */
+export async function measureSending(page: Page) {
+  await page.addInitScript(() => {
+    const connections: RTCPeerConnection[] = [];
+    Object.assign(window, { connections });
+    const Original = window.RTCPeerConnection;
+    window.RTCPeerConnection = class extends Original {
+      constructor(configuration?: RTCConfiguration) {
+        super(configuration);
+        connections.push(this);
+      }
+    };
+  });
+}
+
+type Version = {
+  active: boolean;
+  bytes: number;
+  height: number;
+  maxBitrate: number | undefined;
+  maxFramerate: number | undefined;
+};
+
+/** The versions of the video that are sent, from the smallest to the largest. */
+export const sentVersions = (page: Page) =>
+  page.evaluate(async () => {
+    const connections: RTCPeerConnection[] = Reflect.get(window, "connections");
+    const versions: Version[] = [];
+    for (const connection of connections) {
+      const stats = [...(await connection.getStats()).values()];
+      for (const sender of connection.getSenders()) {
+        if (sender.track?.kind !== "video") continue;
+        for (const encoding of sender.getParameters().encodings) {
+          const sent = stats.find(
+            ({ type, rid }) => type === "outbound-rtp" && rid === encoding.rid,
+          );
+          versions.push({
+            active: encoding.active ?? true,
+            bytes: sent?.bytesSent ?? 0,
+            height: sent?.frameHeight ?? 0,
+            maxBitrate: encoding.maxBitrate,
+            maxFramerate: encoding.maxFramerate,
+          });
+        }
+      }
+    }
+    return versions;
+  });

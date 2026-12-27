@@ -44,7 +44,12 @@ it.each([
       }),
       expect.objectContaining({
         degradationPreference: "maintain-framerate",
-        screenShareEncoding: { maxBitrate, maxFramerate: resolution.frameRate },
+        screenShareEncoding: {
+          maxBitrate,
+          maxFramerate: resolution.frameRate,
+          // Above the cameras, which use the lowest one.
+          priority: "medium",
+        },
         simulcast: true,
         screenShareSimulcastLayers: [
           expect.objectContaining({ width: 640, height: 360 }),

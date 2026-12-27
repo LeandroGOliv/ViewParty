@@ -52,7 +52,10 @@ function setup(height: number) {
   };
   const publication = {
     track: { mediaStreamTrack, sender },
-    options: { simulcast: true, screenShareEncoding: { maxBitrate: 9 } },
+    options: {
+      simulcast: true,
+      screenShareEncoding: { maxBitrate: 9, priority: "medium" },
+    },
   };
   const room = {
     localParticipant: { getTrackPublication: () => publication },
@@ -86,7 +89,11 @@ it("changes what is being sent, without a new capture", async () => {
   // LiveKit publishes again with these after losing the connection.
   expect(publication.options).toEqual({
     simulcast: true,
-    screenShareEncoding: { maxBitrate: 2_000_000, maxFramerate: 30 },
+    screenShareEncoding: {
+      maxBitrate: 2_000_000,
+      maxFramerate: 30,
+      priority: "medium",
+    },
   });
 });
 

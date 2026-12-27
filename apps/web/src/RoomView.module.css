@@ -39,6 +39,37 @@
   min-height: 0;
 }
 
+.thumbnails {
+  display: grid;
+  flex: none;
+  grid-auto-columns: minmax(8.5rem, 14rem);
+  grid-auto-flow: column;
+  justify-content: safe center;
+  gap: var(--space-3);
+  overflow-x: auto;
+}
+
+.thumbnails video {
+  aspect-ratio: 16 / 9;
+}
+
+/* On a phone the page scrolls, instead of squeezing the videos. */
+@media (max-width: 40rem) {
+  .room {
+    height: auto;
+    min-height: 100dvh;
+  }
+
+  .streams {
+    flex: none;
+    grid-auto-rows: auto;
+  }
+
+  .streams video {
+    aspect-ratio: 16 / 9;
+  }
+}
+
 .title {
   font-size: clamp(2rem, 5vw, 3rem);
 }
