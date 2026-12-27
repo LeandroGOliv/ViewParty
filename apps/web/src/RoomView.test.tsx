@@ -7,7 +7,7 @@ import {
   within,
 } from "@testing-library/react";
 import { RoomEvent, Track } from "livekit-client";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import {
   canUseCamera,
   findCurrentCamera,
@@ -548,4 +548,137 @@ it("does not offer the camera where the browser has none", () => {
   setup();
 
   expect(screen.queryByRole("button", { name: "Ligar câmera" })).toBeNull();
+});
+
+/** Bia shows her screen and camera, and Caio his camera. */
+function setupStage() {
+  const fake = setup();
+  const { add, emit, publish } = fake;
+  let shared: ReturnType<typeof publish> | undefined;
+  let camera: ReturnType<typeof publish> | undefined;
+  act(() => {
+    add("bia", "Bia", 2);
+    add("caio", "Caio", 3);
+    shared = publish("bia", Track.Source.ScreenShare);
+    camera = publish("bia", Track.Source.Camera);
+    publish("caio", Track.Source.Camera);
+    emit(RoomEvent.TrackSubscribed);
+  });
+  return { ...fake, shared, camera };
+}
+
+const onStage = () =>
+  screen
+    .getAllByRole("figure")
+    .filter((figure) => figure.getAttribute("aria-current") === "true")
+    .map((figure) => figure.getAttribute("aria-label"));
+const pick = (name: string) =>
+  screen.queryByRole("button", { name: `Pôr no palco: ${name}` });
+
+it("puts one stream on the stage, and changes it by click", () => {
+  setupStage();
+  expect(onStage()).toEqual(["Tela de Bia"]);
+  expect(pick("Tela de Bia")).toBeNull();
+  const video = cameraOf("Caio")?.querySelector("video");
+
+  fireEvent.click(pick("Câmera de Caio") as HTMLElement);
+
+  expect(onStage()).toEqual(["Câmera de Caio"]);
+  // The same element, so the video does not start again.
+  expect(cameraOf("Caio")?.querySelector("video")).toBe(video);
+  expect(pick("Tela de Bia")).not.toBeNull();
+});
+
+it("keeps the focus on a thumbnail that goes to the stage", () => {
+  setupStage();
+  pick("Câmera de Caio")?.focus();
+  fireEvent.click(pick("Câmera de Caio") as HTMLElement);
+
+  expect(document.activeElement).toBe(cameraOf("Caio"));
+});
+
+it("changes the stage with the number of each stream", () => {
+  setupStage();
+  expect(pick("Câmera de Bia")?.getAttribute("aria-keyshortcuts")).toBe("2");
+
+  fireEvent.keyDown(document.body, { key: "3" });
+  expect(onStage()).toEqual(["Câmera de Caio"]);
+  fireEvent.keyDown(document.body, { key: "9" });
+  expect(onStage()).toEqual(["Câmera de Caio"]);
+  fireEvent.keyDown(document.body, { key: "1" });
+  expect(onStage()).toEqual(["Tela de Bia"]);
+});
+
+it("leaves the keys to who is choosing something else", () => {
+  setupStage();
+  fireEvent.keyDown(document.body, { key: "2", ctrlKey: true });
+  fireEvent.click(shareButton() as HTMLElement);
+  fireEvent.keyDown(screen.getByLabelText("Qualidade"), { key: "2" });
+  fireEvent.keyDown(screen.getByRole("dialog"), { key: "2" });
+
+  expect(onStage()).toEqual(["Tela de Bia"]);
+});
+
+it("still changes the stage after the person adjusts a volume", () => {
+  const fake = setup();
+  shareWithSound(fake, "Bia", "Caio");
+  fireEvent.keyDown(screen.getByLabelText("Volume de Bia"), { key: "2" });
+
+  expect(onStage()).toEqual(["Tela de Caio"]);
+});
+
+it("asks for the small version of what is not on the stage", () => {
+  const { shared, camera } = setupStage();
+  expect(shared?.askedSize()).toBe("any");
+  expect(camera?.askedSize()).toBe("small");
+
+  fireEvent.keyDown(document.body, { key: "2" });
+  expect(shared?.askedSize()).toBe("small");
+  expect(camera?.askedSize()).toBe("any");
+});
+
+/** jsdom has no full screen. Returns how to take this one away. */
+function fakeFullscreen() {
+  let element: Element | null = null;
+  const change = (next: Element | null) => {
+    element = next;
+    document.dispatchEvent(new Event("fullscreenchange"));
+  };
+  const members = {
+    fullscreenEnabled: { configurable: true, value: true },
+    fullscreenElement: { configurable: true, get: () => element },
+    exitFullscreen: { configurable: true, value: async () => change(null) },
+  };
+  Object.defineProperties(document, members);
+  HTMLElement.prototype.requestFullscreen = async function () {
+    change(this);
+  };
+  return () => {
+    for (const name of Object.keys(members)) {
+      Reflect.deleteProperty(document, name);
+    }
+    Reflect.deleteProperty(HTMLElement.prototype, "requestFullscreen");
+  };
+}
+
+it("fills the screen, and leaves by the button or a key", () => {
+  onTestFinished(fakeFullscreen());
+  setupStage();
+  const button = (name: string) => screen.queryByRole("button", { name });
+
+  fireEvent.click(button("Tela cheia") as HTMLElement);
+  expect(document.fullscreenElement).not.toBeNull();
+  fireEvent.click(button("Sair da tela cheia") as HTMLElement);
+  expect(document.fullscreenElement).toBeNull();
+
+  fireEvent.keyDown(document.body, { key: "f" });
+  expect(button("Sair da tela cheia")).not.toBeNull();
+  fireEvent.keyDown(document.body, { key: "F" });
+  expect(button("Tela cheia")).not.toBeNull();
+});
+
+it("does not offer full screen where the browser has none", () => {
+  setupStage();
+  fireEvent.keyDown(document.body, { key: "f" });
+  expect(screen.queryByRole("button", { name: /tela cheia/i })).toBeNull();
 });

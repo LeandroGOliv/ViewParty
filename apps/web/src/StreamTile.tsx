@@ -1,36 +1,102 @@
-import type { Track } from "livekit-client";
+import {
+  type RemoteTrackPublication,
+  type Track,
+  VideoQuality,
+} from "livekit-client";
 import { useEffect, useRef, useState } from "react";
 import { StreamSound } from "./StreamSound.tsx";
 import styles from "./StreamTile.module.css";
+import { Button } from "./ui/Button.tsx";
 import type { Stream } from "./use-room.ts";
 
-export function StreamTile({ stream }: { stream: Stream }) {
+/** Larger than any video, so the size on the page decides. */
+const ANY_SIZE = { width: 7680, height: 4320 };
+
+type Props = {
+  stream: Stream;
+  /** The key that puts it on the stage. */
+  number: number;
+  /** Missing in the one that is on the stage. */
+  onPick: (() => void) | undefined;
+  isFull: boolean;
+  onToggleFull: (() => void) | undefined;
+  /** Hides everything but the picture. */
+  idle: boolean;
+};
+
+export function StreamTile({
+  stream,
+  number,
+  onPick,
+  isFull,
+  onToggleFull,
+  idle,
+}: Props) {
+  const tile = useRef<HTMLElement>(null);
+  const isThumbnail = Boolean(onPick);
   const { nickname, isMe, color } = stream.person;
   const isCamera = stream.kind === "camera";
   const kind = isCamera ? "Câmera" : "Tela";
   const name = isMe ? `${nickname} (você)` : nickname;
 
+  const { publication } = stream;
+  useEffect(() => {
+    if (isMe) return;
+    const received = publication as RemoteTrackPublication;
+    if (isThumbnail) received.setVideoQuality(VideoQuality.LOW);
+    // Not the high quality: a screen has two versions only, without one of that name, and
+    // LiveKit would then ignore the size of the video on this page.
+    else received.setVideoDimensions(ANY_SIZE);
+  }, [publication, isMe, isThumbnail]);
+
   return (
     <figure
-      className={styles.tile}
+      ref={tile}
+      tabIndex={-1}
+      className={`${styles.tile} ${isThumbnail ? styles.thumbnail : styles.stage}`}
       style={{ borderColor: `var(--color-person-${color})` }}
       aria-label={`${kind} de ${name}`}
+      aria-current={!isThumbnail}
     >
-      <Video track={stream.track} isOwnCamera={isCamera && isMe} />
-      <figcaption className={styles.caption}>
+      <div className={styles.picture}>
+        <Video track={stream.track} isOwnCamera={isCamera && isMe} />
+        {onPick && (
+          <button
+            type="button"
+            className={styles.pick}
+            aria-label={`Pôr no palco: ${kind} de ${name}`}
+            aria-keyshortcuts={String(number)}
+            onClick={() => {
+              onPick();
+              // This button is about to disappear.
+              tile.current?.focus({ preventScroll: true });
+            }}
+          />
+        )}
+        {!isFull && (
+          <span className={styles.number} aria-hidden="true">
+            {number}
+          </span>
+        )}
+      </div>
+      <figcaption className={`${styles.caption} ${idle ? styles.hidden : ""}`}>
         <b className={styles.name}>{name}</b>
         <span className={styles.kind}>{kind}</span>
-        {!isCamera && (
-          <div className={styles.sound}>
-            {stream.hasSound && !isMe ? (
+        <div className={styles.actions}>
+          {!isCamera &&
+            (stream.hasSound && !isMe ? (
               <StreamSound track={stream.sound} nickname={nickname} />
             ) : (
               <span className={styles.kind}>
                 {stream.hasSound ? "Com som" : "Sem som"}
               </span>
-            )}
-          </div>
-        )}
+            ))}
+          {!isThumbnail && onToggleFull && (
+            <Button onClick={onToggleFull} aria-keyshortcuts="F">
+              {isFull ? "Sair da tela cheia" : "Tela cheia"}
+            </Button>
+          )}
+        </div>
       </figcaption>
     </figure>
   );

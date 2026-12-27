@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import type { Track } from "livekit-client";
+import type { Track, TrackPublication } from "livekit-client";
 import { afterEach, expect, it } from "vitest";
 import { createFakeTrack } from "./fake-room.ts";
 import styles from "./StreamTile.module.css";
@@ -17,7 +17,20 @@ function setup(kind: Stream["kind"], isMe: boolean, facingMode?: string) {
   const person = { nickname: "Ana", isMe, color: 1 } as Stream["person"];
   render(
     <StreamTile
-      stream={{ kind, person, track, hasSound: false, sound: undefined }}
+      stream={{
+        id: "camera ana",
+        kind,
+        person,
+        publication: { setVideoDimensions() {} } as unknown as TrackPublication,
+        track,
+        hasSound: false,
+        sound: undefined,
+      }}
+      number={1}
+      onPick={undefined}
+      isFull={false}
+      onToggleFull={undefined}
+      idle={false}
     />,
   );
   const video = screen.getByRole("figure").querySelector("video");

@@ -33,6 +33,8 @@ export default defineConfig({
   use: {
     baseURL: `http://localhost:${PORT}`,
     trace: "retain-on-failure",
+    // Without it, looking for something that is missing takes the whole time of the test.
+    actionTimeout: 15_000,
   },
   projects: [
     { name: "chromium", grepInvert: MEASURES_NETWORK, use: chromium },

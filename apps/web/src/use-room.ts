@@ -1,4 +1,10 @@
-import { type Participant, type Room, RoomEvent, Track } from "livekit-client";
+import {
+  type Participant,
+  type Room,
+  RoomEvent,
+  Track,
+  type TrackPublication,
+} from "livekit-client";
 import { useEffect, useReducer, useRef, useState } from "react";
 import { assignColors } from "./colors.ts";
 
@@ -72,8 +78,11 @@ export function usePeople(room: Room): Person[] {
 }
 
 export type Stream = {
+  /** Stays the same if the person stops and starts again. */
+  id: string;
   kind: "screen" | "camera";
   person: Person;
+  publication: TrackPublication;
   /** Missing while it is on the way. */
   track: Track | undefined;
   hasSound: boolean;
@@ -94,8 +103,10 @@ export function useStreams(room: Room, people: Person[]) {
     if (screen) {
       const sound = find(Track.Source.ScreenShareAudio);
       screens.push({
+        id: `screen ${person.participant.identity}`,
         kind: "screen",
         person,
+        publication: screen,
         track: screen.track,
         hasSound: Boolean(sound),
         sound: sound?.track,
@@ -106,8 +117,10 @@ export function useStreams(room: Room, people: Person[]) {
     // LiveKit mutes a camera that stopped by itself, for example when unplugged.
     if (camera && !camera.isMuted) {
       cameras.push({
+        id: `camera ${person.participant.identity}`,
         kind: "camera",
         person,
+        publication: camera,
         track: camera.track,
         hasSound: false,
         sound: undefined,

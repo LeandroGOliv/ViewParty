@@ -5,12 +5,11 @@ import { Invite } from "./Invite.tsx";
 import { People } from "./People.tsx";
 import styles from "./RoomView.module.css";
 import { ShareControls } from "./ShareControls.tsx";
-import { StreamTile } from "./StreamTile.tsx";
+import { Streams } from "./Streams.tsx";
 import { MAX_SCREENS } from "./screen-share.ts";
 import { Button } from "./ui/Button.tsx";
 import { Notice } from "./ui/Notice.tsx";
 import {
-  type Stream,
   usePeople,
   useReconnecting,
   useSoundBlocked,
@@ -22,10 +21,8 @@ type Props = { room: Room; code: string; onLeave: () => void };
 export function RoomView({ room, code, onLeave }: Props) {
   const people = usePeople(room);
   const { screens, cameras } = useStreams(room, people);
-  const onAir = screens.length + cameras.length > 0;
-  // Cameras take the main place while there is no screen.
-  const main = screens.length > 0 ? screens : cameras;
-  const thumbnails = screens.length > 0 ? cameras : [];
+  const streams = [...screens, ...cameras];
+  const onAir = streams.length > 0;
   const reconnecting = useReconnecting(room);
   const soundBlocked = useSoundBlocked(room);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -46,16 +43,7 @@ export function RoomView({ room, code, onLeave }: Props) {
         </Button>
       )}
       {onAir ? (
-        <>
-          <section className={styles.streams} aria-label="Transmissões">
-            <Tiles streams={main} />
-          </section>
-          {thumbnails.length > 0 && (
-            <section className={styles.thumbnails} aria-label="Câmeras">
-              <Tiles streams={thumbnails} />
-            </section>
-          )}
-        </>
+        <Streams streams={streams} />
       ) : (
         <section className={styles.empty}>
           <h1 ref={heading} tabIndex={-1} className={styles.title}>
@@ -84,13 +72,4 @@ export function RoomView({ room, code, onLeave }: Props) {
       </div>
     </main>
   );
-}
-
-function Tiles({ streams }: { streams: Stream[] }) {
-  return streams.map((stream) => (
-    <StreamTile
-      key={`${stream.kind} ${stream.person.participant.identity}`}
-      stream={stream}
-    />
-  ));
 }
