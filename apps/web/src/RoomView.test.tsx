@@ -732,7 +732,33 @@ it("shows the numbers of each video to who presses D", async () => {
   expect(table()).toBeNull();
 });
 
+function useTouchScreen(touch: boolean) {
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    matches: touch && query === "(pointer: coarse)",
+  }));
+  onTestFinished(() => {
+    vi.unstubAllGlobals();
+  });
+}
+
+it("keeps the list on a laptop, where the camera may also tell its side", async () => {
+  useTouchScreen(false);
+  vi.mocked(listCameras).mockResolvedValue([
+    { id: "a", name: "Integrada" },
+    { id: "b", name: "USB" },
+  ]);
+  vi.mocked(findCameraSide).mockReturnValue("front");
+  const { emit, publish } = setup();
+  await act(async () => {
+    publish("me", Track.Source.Camera);
+    emit(RoomEvent.LocalTrackPublished);
+  });
+
+  expect(screen.getByLabelText("Câmera")).toBeDefined();
+});
+
 it("offers the other side of a phone, instead of the names of its cameras", async () => {
+  useTouchScreen(true);
   vi.mocked(listCameras).mockResolvedValue([
     { id: "a", name: "camera2 1, facing front" },
     { id: "b", name: "camera2 0, facing back" },

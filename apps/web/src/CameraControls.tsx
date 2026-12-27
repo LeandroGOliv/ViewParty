@@ -104,8 +104,9 @@ function CameraSelect({ room, onChoose, onFlip }: SelectProps) {
 
   if (cameras.length < 2) return null;
 
+  // Some laptops also tell the side, but they may have another camera plugged in.
   const side = findCameraSide(room);
-  if (side) {
+  if (side && window.matchMedia("(pointer: coarse)").matches) {
     return (
       <Button onClick={onFlip}>
         {side === "front" ? "Usar câmera traseira" : "Usar câmera frontal"}
