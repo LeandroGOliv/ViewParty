@@ -52,6 +52,9 @@ it.each([
         },
         simulcast: true,
         screenShareSimulcastLayers: [
+          // LiveKit does not use the other codec for who needs it when there are two
+          // versions in total: https://github.com/livekit/livekit/pull/5340
+          expect.objectContaining({ width: 320, height: 180 }),
           expect.objectContaining({ width: 640, height: 360 }),
         ],
       }),
@@ -126,4 +129,16 @@ it("knows whether the browser can capture a screen", () => {
 
   vi.stubGlobal("navigator", {});
   expect(canShareScreen()).toBe(false);
+});
+
+it("sends the codec that is being measured, if any", async () => {
+  const { room, setScreenShareEnabled } = setup(async () => {});
+  const codec = () => setScreenShareEnabled.mock.lastCall?.at(2);
+  vi.stubGlobal("localStorage", { getItem: () => "vp9" });
+  await startScreenShare(room, "1080p60");
+  expect(codec()).toMatchObject({ videoCodec: "vp9" });
+
+  vi.stubGlobal("localStorage", { getItem: () => "something else" });
+  await startScreenShare(room, "1080p60");
+  expect(codec()).not.toMatchObject({ videoCodec: "something else" });
 });

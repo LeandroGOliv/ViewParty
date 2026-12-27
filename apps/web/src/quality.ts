@@ -21,13 +21,15 @@ export type Quality = keyof typeof QUALITIES;
 
 const DEFAULT_QUALITY: Quality = "1080p60";
 
-/** Sent together with the main version, for slow connections and small windows. */
-export const SMALL_VERSION = {
-  width: 640,
-  height: 360,
-  frameRate: 30,
-  maxBitrate: 600_000,
-};
+/**
+ * Sent together with the main version: one for thumbnails, and one for slow connections
+ * and small windows. With only one of them, who cannot watch the main codec would see
+ * nothing, because of https://github.com/livekit/livekit/pull/5340.
+ */
+export const SMALLER_VERSIONS = [
+  { width: 320, height: 180, frameRate: 15, maxBitrate: 150_000 },
+  { width: 640, height: 360, frameRate: 30, maxBitrate: 600_000 },
+];
 
 const ATTEMPTS = 3;
 
@@ -70,17 +72,27 @@ export async function changeQuality(
   });
   const captured = track.mediaStreamTrack.getSettings().height ?? height;
 
+  const change = (sender: RTCRtpSender) =>
+    changeVersions(sender, encoding, captured);
+  const senders = [
+    track.sender,
+    ...[...track.simulcastCodecs.values()].map(({ sender }) => sender),
+  ];
+  await Promise.all(senders.filter((sender) => !!sender).map(change));
+}
+
+async function changeVersions(
+  sender: RTCRtpSender,
+  encoding: RTCRtpEncodingParameters,
+  captured: number,
+): Promise<void> {
   for (let attempt = 1; ; attempt++) {
-    const { sender } = track;
-    if (!sender) return;
     const parameters = sender.getParameters();
     parameters.encodings.forEach((version, index, { length }) => {
-      if (index === length - 1) Object.assign(version, encoding);
+      const smaller = SMALLER_VERSIONS[index];
+      if (index === length - 1 || !smaller) Object.assign(version, encoding);
       else {
-        version.scaleResolutionDownBy = Math.max(
-          1,
-          captured / SMALL_VERSION.height,
-        );
+        version.scaleResolutionDownBy = Math.max(1, captured / smaller.height);
       }
     });
     try {

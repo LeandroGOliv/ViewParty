@@ -1,5 +1,12 @@
-import { AudioPresets, type Room, VideoPreset } from "livekit-client";
-import { QUALITIES, type Quality, SMALL_VERSION } from "./quality.ts";
+import {
+  AudioPresets,
+  type Room,
+  type VideoCodec,
+  VideoPreset,
+  videoCodecs,
+} from "livekit-client";
+import { QUALITIES, type Quality, SMALLER_VERSIONS } from "./quality.ts";
+import { recall } from "./storage.ts";
 
 /** Applied by the interface only. Two clicks at the same time may exceed it. */
 export const MAX_SCREENS = 2;
@@ -13,6 +20,8 @@ const SOUND = {
   // Leaves out what this page plays: the streams of the others would go back to them.
   restrictOwnAudio: true,
 };
+
+const CODEC: VideoCodec = "vp8";
 
 export type ShareResult = "started" | "canceled" | "denied" | "failed";
 
@@ -43,6 +52,7 @@ export async function startScreenShare(
         systemAudio: "include",
       },
       {
+        videoCodec: findCodec(),
         screenShareEncoding: {
           maxBitrate,
           maxFramerate: frameRate,
@@ -51,14 +61,10 @@ export async function startScreenShare(
         },
         degradationPreference: "maintain-framerate",
         simulcast: true,
-        screenShareSimulcastLayers: [
-          new VideoPreset(
-            SMALL_VERSION.width,
-            SMALL_VERSION.height,
-            SMALL_VERSION.maxBitrate,
-            SMALL_VERSION.frameRate,
-          ),
-        ],
+        screenShareSimulcastLayers: SMALLER_VERSIONS.map(
+          ({ width, height, maxBitrate, frameRate }) =>
+            new VideoPreset(width, height, maxBitrate, frameRate),
+        ),
         audioPreset: AudioPresets.musicHighQualityStereo,
         forceStereo: true,
         // It saves data by cutting the quiet parts, which music has.
@@ -69,6 +75,12 @@ export async function startScreenShare(
   } catch (error) {
     return explain(error);
   }
+}
+
+/** Another codec can be saved by hand, only to compare them. See docs/measuring-codecs.md. */
+function findCodec(): VideoCodec {
+  const saved = recall("codec");
+  return videoCodecs.find((codec) => codec === saved) ?? CODEC;
 }
 
 export async function stopScreenShare(room: Room): Promise<void> {

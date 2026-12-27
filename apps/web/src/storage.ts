@@ -1,4 +1,4 @@
-type Key = "groupPassword" | "nickname" | "quality" | "camera";
+type Key = "groupPassword" | "nickname" | "quality" | "camera" | "codec";
 
 // Browsers may block the storage, for example in private windows. The app then
 // works without remembering anything.

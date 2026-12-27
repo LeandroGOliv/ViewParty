@@ -23,7 +23,11 @@ function createParticipant(identity: string, name: string, joinedAt: number) {
 export type FakeTrack = ReturnType<typeof createFakeTrack>;
 
 export function createFakeTrack() {
-  return { attach: vi.fn(), detach: vi.fn() };
+  return {
+    attach: vi.fn(),
+    detach: vi.fn(),
+    getRTCStatsReport: vi.fn(async (): Promise<unknown> => undefined),
+  };
 }
 
 export function createFakeRoom(nickname = "Ana") {

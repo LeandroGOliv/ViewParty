@@ -1,8 +1,9 @@
-import { type CSSProperties, useEffect, useRef, useState } from "react";
+import { type CSSProperties, useRef, useState } from "react";
 import styles from "./Streams.module.css";
 import { StreamTile } from "./StreamTile.tsx";
 import { followStage, type Stage } from "./stage.ts";
 import { useFullscreen, useIdle } from "./use-fullscreen.ts";
+import { useKeys } from "./use-keys.ts";
 import type { Stream } from "./use-room.ts";
 
 /**
@@ -22,17 +23,10 @@ export function Streams({ streams }: { streams: Stream[] }) {
 
   const pick = (id: string) => setStage({ id, chosen: true });
 
-  useEffect(() => {
-    function press(event: KeyboardEvent) {
-      if (event.ctrlKey || event.altKey || event.metaKey || event.repeat)
-        return;
-      if (isBusy(event.target)) return;
-      if (event.key.toLowerCase() === "f") toggleFull?.();
-      const stream = streams[Number(event.key) - 1];
-      if (stream) setStage({ id: stream.id, chosen: true });
-    }
-    document.addEventListener("keydown", press);
-    return () => document.removeEventListener("keydown", press);
+  useKeys((key) => {
+    if (key === "f") toggleFull?.();
+    const stream = streams[Number(key) - 1];
+    if (stream) pick(stream.id);
   });
 
   const thumbnails = streams.length - 1;
@@ -62,14 +56,5 @@ export function Streams({ streams }: { streams: Stream[] }) {
         ))}
       </div>
     </section>
-  );
-}
-
-/** Fields use the keys themselves, and a dialog covers the stage. */
-function isBusy(target: EventTarget | null): boolean {
-  return (
-    target instanceof Element &&
-    target.closest('input:not([type="range"]), select, textarea, dialog') !==
-      null
   );
 }

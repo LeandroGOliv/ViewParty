@@ -9,3 +9,6 @@ coverage
 # Playwright
 test-results
 playwright-report
+
+# Codec measurements
+e2e/measure/results

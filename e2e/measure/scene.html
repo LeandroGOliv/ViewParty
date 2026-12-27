@@ -1,0 +1,195 @@
+<!doctype html>
+<!-- A heavy 3D scene that stands in for a game. Each picture depends only on its number,
+     which is also drawn as black and white blocks, so that a received picture can be
+     compared with the original. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Scene</title>
+    <style>
+      html,
+      body {
+        height: 100%;
+        margin: 0;
+        overflow: hidden;
+        background: #000;
+        cursor: none;
+      }
+      canvas {
+        display: block;
+        width: 100vw;
+        height: 100vh;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="view" width="1920" height="1080"></canvas>
+    <script type="module">
+      const PICTURES_PER_SECOND = 60;
+      const parameters = new URLSearchParams(location.search);
+      const steps = Number(parameters.get("steps") ?? 160);
+      const threads = Number(parameters.get("threads") ?? 0);
+
+      const canvas = document.querySelector("#view");
+      const gl = canvas.getContext("webgl2", {
+        antialias: false,
+        preserveDrawingBuffer: true,
+        powerPreference: "high-performance",
+      });
+
+      // Small letters, as in the menus of a game, are what blurs first.
+      const text = new OffscreenCanvas(1920, 1080);
+      const pen = text.getContext("2d");
+      pen.fillStyle = "#fff";
+      pen.font = "14px monospace";
+      for (let line = 0; line < 12; line++) {
+        pen.fillText(
+          `${line} HP 087/100  AMMO 24  QUEST: find the old lighthouse 0123456789`,
+          40,
+          820 + line * 20,
+        );
+      }
+
+      const vertex = `#version 300 es
+        void main() {
+          vec2 corner = vec2(gl_VertexID % 2, gl_VertexID / 2) * 4.0 - 1.0;
+          gl_Position = vec4(corner, 0, 1);
+        }`;
+      const fragment = `#version 300 es
+        precision highp float;
+        uniform int number;
+        uniform sampler2D letters;
+        out vec4 color;
+
+        float hash(vec2 p) {
+          uvec2 q = uvec2(ivec2(floor(p)) + 32768);
+          uint h = q.x * 1597334677u ^ q.y * 3812015801u;
+          h = (h ^ (h >> 15)) * 2246822519u;
+          return float((h ^ (h >> 13)) & 65535u) / 65535.0;
+        }
+        float noise(vec2 p) {
+          vec2 i = floor(p), f = fract(p);
+          f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x),
+            mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
+        }
+        float ground(vec2 p) {
+          float height = 0.0, size = 2.0;
+          for (int i = 0; i < 6; i++) {
+            height += noise(p) * size;
+            p = p * 2.03 + 7.0;
+            size *= 0.48;
+          }
+          return height;
+        }
+
+        void main() {
+          // Blocks of 16 pixels at the top left, the lowest bit first.
+          ivec2 pixel = ivec2(gl_FragCoord.x, 1080.0 - gl_FragCoord.y);
+          if (pixel.y < 16 && pixel.x < 24 * 16) {
+            color = vec4(vec3((number >> (pixel.x / 16)) & 1), 1);
+            return;
+          }
+          float time = float(number) / 60.0;
+          vec2 at = (gl_FragCoord.xy - vec2(960, 540)) / 540.0;
+          float turn = sin(time * 0.7) * 0.6;
+          vec3 ray = normalize(vec3(at.x, at.y - 0.25, 1.6));
+          ray.xz = mat2(cos(turn), sin(turn), -sin(turn), cos(turn)) * ray.xz;
+          vec3 eye = vec3(time * 1.5, 4.2, time * 6.0);
+          float far = 0.1;
+          vec3 sky = mix(vec3(0.75, 0.85, 0.95), vec3(0.2, 0.45, 0.8), ray.y + 0.3);
+          vec3 result = sky;
+          for (int i = 0; i < ${steps}; i++) {
+            vec3 p = eye + ray * far;
+            float gap = p.y - ground(p.xz);
+            if (gap < 0.002 * far) {
+              float slope = ground(p.xz + vec2(0.03, 0)) - ground(p.xz);
+              float detail = noise(p.xz * 40.0);
+              vec3 grass = mix(vec3(0.15, 0.35, 0.1), vec3(0.55, 0.45, 0.3), detail);
+              result = mix(grass * (1.0 - slope * 9.0), sky, min(1.0, far / 60.0));
+              break;
+            }
+            far += max(0.01, gap * 0.35);
+            if (far > 60.0) break;
+          }
+          vec4 letter = texelFetch(letters, pixel, 0);
+          color = vec4(mix(result, vec3(1), letter.a), 1);
+        }`;
+
+      const program = gl.createProgram();
+      for (const [type, source] of [
+        [gl.VERTEX_SHADER, vertex],
+        [gl.FRAGMENT_SHADER, fragment],
+      ]) {
+        const shader = gl.createShader(type);
+        gl.shaderSource(shader, source);
+        gl.compileShader(shader);
+        if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+          throw new Error(gl.getShaderInfoLog(shader));
+        }
+        gl.attachShader(program, shader);
+      }
+      gl.linkProgram(program);
+      gl.useProgram(program);
+      gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, text);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+      const place = gl.getUniformLocation(program, "number");
+
+      function draw(number) {
+        gl.uniform1i(place, number);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+      }
+
+      /** Plays without a limit of pictures per second, as a game without one. */
+      window.play = () => {
+        const times = [];
+        const start = performance.now();
+        const next = (now) => {
+          times.push(now);
+          draw(Math.floor(((now - start) / 1000) * PICTURES_PER_SECOND));
+          requestAnimationFrame(next);
+        };
+        requestAnimationFrame(next);
+        /** The duration of each picture since the last call, in milliseconds. */
+        window.takeDurations = () => {
+          const taken = times.splice(0, times.length - 1);
+          return taken.slice(1).map((time, index) => time - taken[index]);
+        };
+        // The part of a game that runs on the processor.
+        const work = `setInterval(() => {
+          const end = performance.now() + 12;
+          while (performance.now() < end) Math.sqrt(Math.random());
+        }, 16)`;
+        for (let thread = 0; thread < threads; thread++) {
+          new Worker(URL.createObjectURL(new Blob([work])));
+        }
+      };
+
+      /** How close a received picture is to the original, in decibels. */
+      window.compare = async (number, picture) => {
+        draw(number);
+        const pixels = async (image) => {
+          const { data } = await (async () => {
+            const copy = new OffscreenCanvas(1920, 1080);
+            const context = copy.getContext("2d");
+            context.drawImage(image, 0, 0, 1920, 1080);
+            return context.getImageData(0, 0, 1920, 1080);
+          })();
+          return data;
+        };
+        const received = new Image();
+        received.src = picture;
+        await received.decode();
+        const [one, other] = [await pixels(canvas), await pixels(received)];
+        const light = (data, at) =>
+          0.2126 * data[at] + 0.7152 * data[at + 1] + 0.0722 * data[at + 2];
+        let error = 0;
+        for (let at = 0; at < one.length; at += 4) {
+          error += (light(one, at) - light(other, at)) ** 2;
+        }
+        return 10 * Math.log10(255 ** 2 / (error / (one.length / 4)));
+      };
+    </script>
+  </body>
+</html>

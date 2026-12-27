@@ -44,8 +44,8 @@ export function StreamTile({
     if (isMe) return;
     const received = publication as RemoteTrackPublication;
     if (isThumbnail) received.setVideoQuality(VideoQuality.LOW);
-    // Not the high quality: a screen has two versions only, without one of that name, and
-    // LiveKit would then ignore the size of the video on this page.
+    // Not the high quality: a small window that is shared may have no version of that name,
+    // and LiveKit would then ignore the size of the video on this page.
     else received.setVideoDimensions(ANY_SIZE);
   }, [publication, isMe, isThumbnail]);
 

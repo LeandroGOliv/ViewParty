@@ -44,14 +44,16 @@ function setup(height: number) {
   const sender = {
     getParameters: () => ({
       encodings: [
-        { rid: "q", active: true, maxBitrate: 1, scaleResolutionDownBy: 3 },
-        { rid: "h", active: false, maxBitrate: 2, scaleResolutionDownBy: 1 },
+        { rid: "q", active: true, maxBitrate: 1, scaleResolutionDownBy: 6 },
+        { rid: "h", active: true, maxBitrate: 2, scaleResolutionDownBy: 3 },
+        { rid: "f", active: false, maxBitrate: 3, scaleResolutionDownBy: 1 },
       ],
     }),
     setParameters: vi.fn(async (_parameters: unknown) => {}),
   };
+  const simulcastCodecs = new Map<string, object>();
   const publication = {
-    track: { mediaStreamTrack, sender },
+    track: { mediaStreamTrack, sender, simulcastCodecs },
     options: {
       simulcast: true,
       screenShareEncoding: { maxBitrate: 9, priority: "medium" },
@@ -60,7 +62,7 @@ function setup(height: number) {
   const room = {
     localParticipant: { getTrackPublication: () => publication },
   } as unknown as Room;
-  return { mediaStreamTrack, sender, publication, room };
+  return { mediaStreamTrack, sender, simulcastCodecs, publication, room };
 }
 
 it("changes what is being sent, without a new capture", async () => {
@@ -75,10 +77,11 @@ it("changes what is being sent, without a new capture", async () => {
   });
   expect(sender.setParameters).toHaveBeenCalledExactlyOnceWith({
     encodings: [
-      // The small version keeps its 360 lines. What nobody watches stays off.
-      { rid: "q", active: true, maxBitrate: 1, scaleResolutionDownBy: 2 },
+      // The smaller ones keep their 180 and 360 lines. What nobody watches stays off.
+      { rid: "q", active: true, maxBitrate: 1, scaleResolutionDownBy: 4 },
+      { rid: "h", active: true, maxBitrate: 2, scaleResolutionDownBy: 2 },
       {
-        rid: "h",
+        rid: "f",
         active: false,
         maxBitrate: 2_000_000,
         maxFramerate: 30,
@@ -95,6 +98,15 @@ it("changes what is being sent, without a new capture", async () => {
       priority: "medium",
     },
   });
+});
+
+it("also changes the codec for who cannot watch the main one", async () => {
+  const { room, simulcastCodecs } = setup(1080);
+  const { sender } = setup(1080);
+  simulcastCodecs.set("vp8", { sender });
+
+  await changeQuality(room, "1080p30");
+  expect(sender.setParameters).toHaveBeenCalledOnce();
 });
 
 it("tries again when LiveKit changes the sender at the same time", async () => {

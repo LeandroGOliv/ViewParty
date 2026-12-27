@@ -121,7 +121,7 @@ test("a version that nobody watches is not sent", async ({ browser }) => {
   const active = async () =>
     (await sentVersions(ana)).map((version) => version.active);
 
-  await expect.poll(active, { timeout: 20_000 }).toEqual([false, false]);
+  await expect.poll(active, { timeout: 20_000 }).toEqual([false, false, false]);
 
   const bia = await join(browser, code, "Bia");
   await bia.setViewportSize({ width: 1920, height: 1080 });
@@ -129,10 +129,10 @@ test("a version that nobody watches is not sent", async ({ browser }) => {
 
   // A small window needs only the small version.
   await bia.setViewportSize({ width: 400, height: 500 });
-  await expect.poll(active, { timeout: 20_000 }).toEqual([true, false]);
+  await expect.poll(active, { timeout: 20_000 }).toEqual([true, true, false]);
   const before = await sentVersions(ana);
-  await ana.waitForTimeout(1000);
-  const after = await sentVersions(ana);
-  expect(after[0]?.bytes).toBeGreaterThan(before[0]?.bytes ?? 0);
-  expect(after[1]?.bytes).toBe(before[1]?.bytes);
+  const bytes = async (index: number) =>
+    (await sentVersions(ana))[index]?.bytes;
+  await expect.poll(() => bytes(1)).toBeGreaterThan(before[1]?.bytes ?? 0);
+  expect(await bytes(2)).toBe(before[2]?.bytes);
 });
