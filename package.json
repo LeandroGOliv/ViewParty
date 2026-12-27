@@ -10,6 +10,7 @@
   "scripts": {
     "prepare": "git config core.hooksPath .githooks || exit 0",
     "dev": "pnpm --parallel --filter \"./apps/*\" dev",
+    "dev:phone": "node scripts/phone.mjs",
     "build": "pnpm --parallel --filter \"./apps/*\" build",
     "typecheck": "pnpm --parallel --recursive typecheck",
     "lint": "biome check .",
@@ -23,6 +24,7 @@
     "livekit:stop": "docker compose down"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.11"
+    "@biomejs/biome": "2.6.11",
+    "selfsigned": "5.5.0"
   }
 }

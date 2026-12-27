@@ -8,6 +8,8 @@ const SERVER_PORT = 3001;
 process.loadEnvFile(fileURLToPath(new URL("../.env.example", import.meta.url)));
 
 const MEASURES_NETWORK = /@network/;
+// What each person of the group needs, whatever their browser is.
+const ANY_ENGINE = /@engines/;
 
 const chromium = {
   ...devices["Desktop Chrome"],
@@ -39,10 +41,33 @@ export default defineConfig({
   projects: [
     { name: "chromium", grepInvert: MEASURES_NETWORK, use: chromium },
     {
+      name: "firefox",
+      grep: ANY_ENGINE,
+      use: {
+        ...devices["Desktop Firefox"],
+        launchOptions: {
+          firefoxUserPrefs: {
+            "media.autoplay.default": 0,
+            "media.navigator.permission.disabled": true,
+            "media.navigator.streams.fake": true,
+            // Chromium is silent in tests, but Firefox plays on the speakers.
+            "media.volume_scale": "0.0",
+          },
+        },
+      },
+    },
+    {
+      // Without video: this WebKit has no WebRTC on every system.
+      name: "webkit",
+      testMatch: ["create-room.spec.ts", "ui.spec.ts"],
+      grepInvert: /@video/,
+      use: devices["iPhone 15"],
+    },
+    {
       // After the others and one at a time: browsers underestimate the network on a busy computer.
       name: "network",
       grep: MEASURES_NETWORK,
-      dependencies: ["chromium"],
+      dependencies: ["chromium", "firefox", "webkit"],
       workers: 1,
       use: chromium,
     },

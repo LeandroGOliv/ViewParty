@@ -10,7 +10,9 @@ import { RoomEvent, Track } from "livekit-client";
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import {
   canUseCamera,
+  findCameraSide,
   findCurrentCamera,
+  flipCamera,
   listCameras,
   startCamera,
   stopCamera,
@@ -28,6 +30,8 @@ import {
 
 vi.mock("./camera.ts", () => ({
   canUseCamera: vi.fn(),
+  findCameraSide: vi.fn(),
+  flipCamera: vi.fn(),
   findCurrentCamera: vi.fn(),
   listCameras: vi.fn(),
   startCamera: vi.fn(),
@@ -53,6 +57,7 @@ beforeEach(() => {
   };
   vi.mocked(canUseCamera).mockReturnValue(true);
   vi.mocked(listCameras).mockResolvedValue([{ id: "a", name: "Integrada" }]);
+  vi.mocked(findCameraSide).mockReturnValue(undefined);
   vi.mocked(startCamera).mockReset();
   vi.mocked(startCamera).mockResolvedValue("started");
   vi.mocked(stopCamera).mockReset();
@@ -725,4 +730,76 @@ it("shows the numbers of each video to who presses D", async () => {
 
   fireEvent.keyDown(document.body, { key: "d" });
   expect(table()).toBeNull();
+});
+
+it("offers the other side of a phone, instead of the names of its cameras", async () => {
+  vi.mocked(listCameras).mockResolvedValue([
+    { id: "a", name: "camera2 1, facing front" },
+    { id: "b", name: "camera2 0, facing back" },
+    { id: "c", name: "camera2 2, facing back" },
+  ]);
+  vi.mocked(findCameraSide).mockReturnValue("front");
+  vi.mocked(flipCamera).mockImplementation(async () => {
+    vi.mocked(findCameraSide).mockReturnValue("back");
+    return "started";
+  });
+  const { emit, publish, room } = setup();
+  await act(async () => {
+    publish("me", Track.Source.Camera);
+    emit(RoomEvent.LocalTrackPublished);
+  });
+
+  expect(screen.queryByLabelText("Câmera")).toBeNull();
+  await act(async () =>
+    fireEvent.click(
+      screen.getByRole("button", { name: "Usar câmera traseira" }),
+    ),
+  );
+  expect(flipCamera).toHaveBeenCalledExactlyOnceWith(room);
+  expect(
+    screen.getByRole("button", { name: "Usar câmera frontal" }),
+  ).toBeDefined();
+});
+
+it("offers only to mute where the page cannot change a volume", () => {
+  // As on an iPhone, where only its own buttons change it.
+  vi.spyOn(HTMLMediaElement.prototype, "volume", "get").mockReturnValue(1);
+  onTestFinished(() => {
+    vi.restoreAllMocks();
+  });
+  shareWithSound(setup(), "Bia");
+
+  expect(screen.queryByLabelText("Volume de Bia")).toBeNull();
+  expect(screen.getByRole("button", { name: "Silenciar Bia" })).toBeDefined();
+});
+
+it("fills the screen of an iPhone with the video itself", () => {
+  const enter = vi.fn();
+  const prototype = HTMLVideoElement.prototype;
+  Object.assign(prototype, { webkitEnterFullscreen: enter });
+  onTestFinished(() => {
+    Reflect.deleteProperty(prototype, "webkitEnterFullscreen");
+  });
+  setupStage();
+  fireEvent.keyDown(document.body, { key: "2" });
+
+  fireEvent.click(screen.getByRole("button", { name: "Tela cheia" }));
+  expect(enter.mock.contexts).toEqual([
+    cameraOf("Bia")?.querySelector("video"),
+  ]);
+});
+
+it.each([
+  [false, /^A câmera só funciona em um endereço seguro/],
+  [true, /^Este navegador não permite usar a câmera/],
+])("explains why there is no camera (secure: %s)", (secure, message) => {
+  vi.mocked(canUseCamera).mockReturnValue(false);
+  vi.stubGlobal("isSecureContext", secure);
+  onTestFinished(() => {
+    vi.unstubAllGlobals();
+  });
+  setup();
+
+  expect(screen.queryByRole("button", { name: "Ligar câmera" })).toBeNull();
+  expect(screen.getByText(message)).toBeDefined();
 });

@@ -3,17 +3,20 @@ import { checkRoom, requestAccess } from "./api.ts";
 import { enterRoom } from "./session.ts";
 
 const connect = vi.hoisted(() => vi.fn());
+const isSupported = vi.hoisted(() => vi.fn());
 
 vi.mock("livekit-client", () => ({
   Room: class {
     connect = connect;
   },
+  isBrowserSupported: isSupported,
 }));
 vi.mock("./api.ts", () => ({ checkRoom: vi.fn(), requestAccess: vi.fn() }));
 
 beforeEach(() => {
   vi.spyOn(console, "error").mockImplementation(() => {});
   connect.mockReset();
+  isSupported.mockReturnValue(true);
   vi.mocked(requestAccess).mockResolvedValue({
     status: "allowed",
     url: "ws://livekit",
@@ -54,4 +57,14 @@ it.each([
   vi.mocked(checkRoom).mockResolvedValue(room);
 
   expect(await enterRoom("abc", "Ana", "seat")).toEqual({ status });
+});
+
+it("does not even ask for access without support in the browser", async () => {
+  vi.mocked(requestAccess).mockClear();
+  isSupported.mockReturnValue(false);
+
+  expect(await enterRoom("abc", "Ana", "seat")).toEqual({
+    status: "unsupported",
+  });
+  expect(requestAccess).not.toHaveBeenCalled();
 });

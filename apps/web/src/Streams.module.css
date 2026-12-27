@@ -35,7 +35,8 @@
 }
 
 /* On a phone the stage comes first, and the page scrolls. */
-@media (max-width: 40rem) {
+@media (max-width: 40rem) and (orientation: portrait),
+  (max-height: 30rem) and (orientation: landscape) {
   .streams:not(:fullscreen) {
     flex: none;
     container-type: inline-size;
@@ -51,5 +52,12 @@
   .grid[data-columns="2"] {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     column-gap: var(--space-3);
+  }
+}
+
+@media (max-height: 30rem) and (orientation: landscape) {
+  .grid[data-columns="1"],
+  .grid[data-columns="2"] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }

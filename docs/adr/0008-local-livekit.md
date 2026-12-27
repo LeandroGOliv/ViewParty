@@ -26,4 +26,6 @@ longer exists.
 - Development of streaming features needs Docker, or the official LiveKit binary with
   the same configuration file.
 - LiveKit announces `127.0.0.1`, so other devices on the network cannot receive video
-  from it.
+  from it. Since issue #14, `pnpm dev:phone` opens the media ports to the network while
+  testing on phones. The administration stays on the computer. See
+  [Testing on a phone](../phone.md).

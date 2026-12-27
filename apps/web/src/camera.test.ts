@@ -2,6 +2,8 @@ import type { Room } from "livekit-client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import {
   canUseCamera,
+  findCameraSide,
+  flipCamera,
   listCameras,
   startCamera,
   stopCamera,
@@ -20,14 +22,19 @@ afterEach(() => {
 });
 
 function setup() {
-  const track = { setDeviceId: vi.fn(async (_id: unknown) => true) };
+  const settings: MediaTrackSettings = {};
+  const track = {
+    setDeviceId: vi.fn(async (_id: unknown) => true),
+    restartTrack: vi.fn(async (_options: unknown) => {}),
+    mediaStreamTrack: { getSettings: () => settings },
+  };
   const participant = {
     setCameraEnabled: vi.fn(async (..._options: unknown[]) => {}),
     getTrackPublication: vi.fn(() => ({ track })),
     unpublishTrack: vi.fn(async () => {}),
   };
   const room = { localParticipant: participant } as unknown as Room;
-  return { room, track, ...participant };
+  return { room, settings, track, ...participant };
 }
 
 it("sends a modest image, with smaller versions", async () => {
@@ -36,7 +43,11 @@ it("sends a modest image, with smaller versions", async () => {
   expect(await startCamera(room)).toBe("started");
   expect(setCameraEnabled).toHaveBeenCalledExactlyOnceWith(
     true,
-    { resolution: { width: 1280, height: 720, frameRate: 30 } },
+    {
+      // The one that shows the person, on a phone.
+      facingMode: "user",
+      resolution: { width: 1280, height: 720, frameRate: 30 },
+    },
     expect.objectContaining({
       simulcast: true,
       videoEncoding: { maxBitrate: 1_200_000, maxFramerate: 30 },
@@ -126,4 +137,34 @@ it("knows that there is no camera access outside HTTPS", async () => {
 
   expect(canUseCamera()).toBe(false);
   expect(await listCameras()).toEqual([]);
+});
+
+it("goes from the front camera of a phone to the back one, and back", async () => {
+  const { room, settings, track } = setup();
+  expect(findCameraSide(room)).toBeUndefined();
+
+  settings.facingMode = "user";
+  expect(findCameraSide(room)).toBe("front");
+  expect(await flipCamera(room)).toBe("started");
+  expect(track.restartTrack).toHaveBeenLastCalledWith({
+    facingMode: "environment",
+    resolution: { width: 1280, height: 720, frameRate: 30 },
+  });
+
+  settings.facingMode = "environment";
+  expect(findCameraSide(room)).toBe("back");
+  await flipCamera(room);
+  expect(track.restartTrack).toHaveBeenLastCalledWith(
+    expect.objectContaining({ facingMode: "user" }),
+  );
+});
+
+it("turns the camera off when it cannot be flipped", async () => {
+  const { room, track, unpublishTrack } = setup();
+  track.restartTrack.mockRejectedValue(
+    new DOMException("", "NotReadableError"),
+  );
+
+  expect(await flipCamera(room)).toBe("busy");
+  expect(unpublishTrack).toHaveBeenCalledOnce();
 });

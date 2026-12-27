@@ -10,6 +10,7 @@ export function StreamSound({ track, nickname }: Props) {
   const audio = useRef<HTMLAudioElement>(null);
   const [volume, setVolume] = useState(100);
   const [muted, setMuted] = useState(false);
+  const [canChange] = useState(canChangeVolume);
 
   useEffect(() => {
     const element = audio.current;
@@ -36,15 +37,24 @@ export function StreamSound({ track, nickname }: Props) {
       >
         {muted ? "Ativar som" : "Silenciar"}
       </Button>
-      <input
-        className={styles.volume}
-        type="range"
-        min={0}
-        max={100}
-        value={volume}
-        aria-label={`Volume de ${nickname}`}
-        onChange={(event) => setVolume(Number(event.target.value))}
-      />
+      {canChange && (
+        <input
+          className={styles.volume}
+          type="range"
+          min={0}
+          max={100}
+          value={volume}
+          aria-label={`Volume de ${nickname}`}
+          onChange={(event) => setVolume(Number(event.target.value))}
+        />
+      )}
     </div>
   );
+}
+
+/** On an iPhone the change is ignored: only the buttons of the phone do it. */
+function canChangeVolume(): boolean {
+  const audio = document.createElement("audio");
+  audio.volume = 0.5;
+  return audio.volume === 0.5;
 }

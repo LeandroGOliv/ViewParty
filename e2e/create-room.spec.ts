@@ -2,10 +2,9 @@ import { expect, test } from "@playwright/test";
 
 const PASSWORD = process.env.GROUP_PASSWORD ?? "";
 
-test("a new room opens directly, and the next one asks for nothing", async ({
-  context,
-  page,
-}) => {
+test("a new room opens directly, and the next one asks for nothing", {
+  tag: "@video",
+}, async ({ context, page }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.goto("/");
 

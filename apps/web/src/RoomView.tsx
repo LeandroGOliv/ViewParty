@@ -37,11 +37,15 @@ export function RoomView({ room, code, onLeave }: Props) {
         <People people={people} />
         {onAir && <Invite code={code} compact />}
       </header>
-      {reconnecting && <Notice>Reconectando…</Notice>}
-      {soundBlocked && (
-        <Button variant="primary" onClick={() => room.startAudio()}>
-          Ativar o som
-        </Button>
+      {(reconnecting || soundBlocked) && (
+        <div className={styles.warnings}>
+          {reconnecting && <Notice>Reconectando…</Notice>}
+          {soundBlocked && (
+            <Button variant="primary" onClick={() => room.startAudio()}>
+              Ativar o som
+            </Button>
+          )}
+        </div>
       )}
       {onAir ? (
         <>

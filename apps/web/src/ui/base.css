@@ -25,6 +25,13 @@ input {
   font: inherit;
 }
 
+/* Two quick taps are two taps, not a zoom. */
+button,
+input,
+select {
+  touch-action: manipulation;
+}
+
 h1,
 h2 {
   font-family: var(--font-display);

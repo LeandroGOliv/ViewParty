@@ -44,15 +44,32 @@ With LiveKit running:
 
 ```sh
 pnpm test:integration
-pnpm --filter @viewparty/e2e exec playwright install chromium   # only once
+pnpm --filter @viewparty/e2e exec playwright install chromium firefox webkit   # only once
 pnpm test:e2e
 ```
+
+## Compatibility
+
+Watching and using the webcam should work in recent versions of all of these. Sharing a
+screen needs a computer.
+
+| Browser | Watch with sound | Webcam | Share a screen | Checked by |
+|---|---|---|---|---|
+| Chrome and Edge, computer | Yes | Yes | Yes, with sound | Automated tests, in Chromium |
+| Firefox, computer | Yes | Yes | Yes, without sound | Automated tests, except sharing |
+| Safari, Mac | Expected | Expected | Expected, without sound | Not checked yet |
+| Chrome, Android | Expected | Expected, front and back | No | Not checked yet on a device |
+| Safari, iPhone | Expected | Expected, front and back | No | Not checked yet on a device |
+
+On an iPhone, the volume is changed only by the buttons of the phone, and the full screen
+uses the player of the system. See [Testing on a phone](docs/phone.md).
 
 ## Scripts
 
 | Command | What it does |
 |---|---|
 | `pnpm dev` | Starts the web app and the server |
+| `pnpm dev:phone` | The same, open to phones of the local network |
 | `pnpm build` | Builds both apps |
 | `pnpm typecheck` | Checks types |
 | `pnpm lint` | Checks lint rules and formatting |

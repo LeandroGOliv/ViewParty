@@ -7,7 +7,7 @@ import {
 } from "@testing-library/react";
 import { DisconnectReason, type Room, RoomEvent } from "livekit-client";
 import { StrictMode } from "react";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { checkRoom } from "./api.ts";
 import { createFakeRoom } from "./fake-room.ts";
 import { RoomPage } from "./RoomPage.tsx";
@@ -239,6 +239,71 @@ it("offers to try again when the connection is lost for good", async () => {
   const calls = vi.mocked(enterRoom).mock.calls;
   expect(calls).toHaveLength(3);
   expect(calls[2]).toEqual(calls[0]);
+});
+
+/** What happens when a phone is locked and unlocked. */
+function setVisible(visible: boolean) {
+  vi.spyOn(document, "visibilityState", "get").mockReturnValue(
+    visible ? "visible" : "hidden",
+  );
+  act(() => {
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+}
+
+it("comes back by itself when the phone is unlocked", async () => {
+  onTestFinished(() => {
+    vi.restoreAllMocks();
+  });
+  render(<RoomPage code="abc" />);
+  typeAndEnter("Ana");
+  await findRoom();
+
+  setVisible(false);
+  act(() => emit(RoomEvent.Disconnected, DisconnectReason.CLIENT_INITIATED));
+  await screen.findByRole("heading", { name: "A conexão caiu" });
+  expect(enterRoom).toHaveBeenCalledOnce();
+
+  setVisible(true);
+  await findRoom();
+  const calls = vi.mocked(enterRoom).mock.calls;
+  expect(calls).toHaveLength(2);
+  expect(calls[1]).toEqual(calls[0]);
+});
+
+it("comes back by itself when the internet returns", async () => {
+  render(<RoomPage code="abc" />);
+  typeAndEnter("Ana");
+  await findRoom();
+  act(() => emit(RoomEvent.Disconnected, DisconnectReason.SIGNAL_CLOSE));
+  await screen.findByRole("heading", { name: "A conexão caiu" });
+
+  act(() => {
+    window.dispatchEvent(new Event("online"));
+  });
+  await findRoom();
+});
+
+it("does not come back by itself after leaving", async () => {
+  render(<RoomPage code="abc" />);
+  typeAndEnter("Ana");
+  await findRoom();
+  fireEvent.click(screen.getByRole("button", { name: "Sair" }));
+
+  act(() => {
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  expect(enterRoom).toHaveBeenCalledOnce();
+});
+
+it("explains that the browser cannot play the videos", async () => {
+  vi.mocked(enterRoom).mockResolvedValue({ status: "unsupported" });
+  render(<RoomPage code="abc" />);
+  typeAndEnter("Ana");
+
+  expect(
+    await screen.findByText(/^Este navegador não consegue abrir a sala/),
+  ).toBeDefined();
 });
 
 it("says that the room is gone when it is closed", async () => {

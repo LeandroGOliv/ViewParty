@@ -3,13 +3,14 @@ name: viewparty
 services:
   livekit:
     image: livekit/livekit-server:v1.14.1
-    command: --config /etc/livekit.yaml
+    command: --config /etc/livekit.yaml --node-ip ${LIVEKIT_NODE_IP:-127.0.0.1}
     volumes:
       - ./infra/livekit.dev.yaml:/etc/livekit.yaml:ro
+    # `pnpm dev:phone` opens the media, and never the administration, to the network.
     ports:
       - "127.0.0.1:7880:7880/tcp"
-      - "127.0.0.1:7881:7881/tcp"
-      - "127.0.0.1:7882:7882/udp"
+      - "${LIVEKIT_MEDIA_BIND:-127.0.0.1}:7881:7881/tcp"
+      - "${LIVEKIT_MEDIA_BIND:-127.0.0.1}:7882:7882/udp"
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:7880/"]
       interval: 1s

@@ -6,7 +6,7 @@ rtc:
   # One UDP port is enough for local use and keeps the Docker port mapping simple.
   udp_port: 7882
   # Address given to browsers. Inside a container, LiveKit would announce an
-  # address that the browser on the host cannot reach.
+  # address that the browser on the host cannot reach. Compose may replace it.
   use_external_ip: false
   node_ip: 127.0.0.1
 room:

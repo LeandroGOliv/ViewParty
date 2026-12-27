@@ -4,7 +4,14 @@ const DEFAULT_ROOM_EXPIRY_SECONDS = 30 * 60;
 
 type Env = Record<string, string | undefined>;
 
-export type LiveKitConfig = { url: string; apiKey: string; apiSecret: string };
+export type LiveKitConfig = {
+  /** Where browsers connect. */
+  url: string;
+  /** Where this server connects. */
+  apiUrl: string;
+  apiKey: string;
+  apiSecret: string;
+};
 
 export type RoomLimits = { maxParticipants: number; expirySeconds: number };
 
@@ -23,8 +30,10 @@ export function readPort(env: Env): number {
 // There are no defaults on purpose: the development keys are public, and
 // production must not fall back to them.
 export function readLiveKitConfig(env: Env): LiveKitConfig {
+  const url = readRequired(env, "LIVEKIT_URL");
   return {
-    url: readRequired(env, "LIVEKIT_URL"),
+    url,
+    apiUrl: env.LIVEKIT_API_URL || url,
     apiKey: readRequired(env, "LIVEKIT_API_KEY"),
     apiSecret: readRequired(env, "LIVEKIT_API_SECRET"),
   };
