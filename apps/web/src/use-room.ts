@@ -18,6 +18,8 @@ const STREAM_EVENTS = [
   RoomEvent.LocalTrackUnpublished,
 ];
 
+const SOUND_EVENTS = [RoomEvent.AudioPlaybackStatusChanged];
+
 export type Person = {
   participant: Participant;
   nickname: string;
@@ -71,6 +73,8 @@ export type Stream = {
   person: Person;
   /** Missing while it is on the way. */
   track: Track | undefined;
+  hasSound: boolean;
+  sound: Track | undefined;
 };
 
 /** The screens on air, in the order of their people. */
@@ -81,8 +85,26 @@ export function useScreens(room: Room, people: Person[]): Stream[] {
     const publication = person.participant.getTrackPublication(
       Track.Source.ScreenShare,
     );
-    return publication ? [{ person, track: publication.track }] : [];
+    if (!publication) return [];
+
+    const sound = person.participant.getTrackPublication(
+      Track.Source.ScreenShareAudio,
+    );
+    return [
+      {
+        person,
+        track: publication.track,
+        hasSound: Boolean(sound),
+        sound: sound?.track,
+      },
+    ];
   });
+}
+
+/** Browsers may not play sound before the person clicks on the page. */
+export function useSoundBlocked(room: Room): boolean {
+  useRoomEvents(room, SOUND_EVENTS);
+  return !room.canPlaybackAudio;
 }
 
 export function useReconnecting(room: Room): boolean {
