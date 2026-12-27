@@ -25,9 +25,9 @@ const receivedHeight = (page: Page) =>
     .locator("video")
     .evaluate((element: HTMLVideoElement) => element.videoHeight);
 
-test("the quality changes without interrupting who watches", async ({
-  browser,
-}) => {
+test("the quality changes without interrupting who watches", {
+  tag: "@network",
+}, async ({ browser }) => {
   test.setTimeout(120_000);
   const code = await createRoom();
   const ana = await newPerson(browser);

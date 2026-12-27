@@ -37,10 +37,11 @@ export default defineConfig({
   projects: [
     { name: "chromium", grepInvert: MEASURES_NETWORK, use: chromium },
     {
-      // After the others: browsers underestimate the network on a busy computer.
+      // After the others and one at a time: browsers underestimate the network on a busy computer.
       name: "network",
       grep: MEASURES_NETWORK,
       dependencies: ["chromium"],
+      workers: 1,
       use: chromium,
     },
   ],
