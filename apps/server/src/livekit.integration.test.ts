@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
-import { RoomServiceClient } from "livekit-server-sdk";
+import { RoomServiceClient, TokenVerifier } from "livekit-server-sdk";
 import { expect, it } from "vitest";
 import { readLiveKitConfig } from "./config.ts";
 import { createLiveKit } from "./livekit.ts";
@@ -19,19 +19,27 @@ async function tryToJoin(token: string) {
   return (await fetch(url)).status;
 }
 
+async function tokenFrom(source: typeof liveKit, code: string) {
+  const person = { identity: "ana", nickname: "Ana" };
+  return (await source.createAccess(code, person)).token;
+}
+
 it("creates a room that can be found and joined", async () => {
   const code = randomUUID();
   await liveKit.createRoom(code);
 
-  expect(await liveKit.roomExists(code)).toBe(true);
-  expect(await tryToJoin(await liveKit.createToken(code, "ana"))).toBe(200);
+  expect(await liveKit.getRoom(code)).toEqual({
+    identities: [],
+    maxParticipants: 6,
+  });
+  expect(await tryToJoin(await tokenFrom(liveKit, code))).toBe(200);
 });
 
 it("refuses to join a room that was not created", async () => {
   const code = randomUUID();
 
-  expect(await tryToJoin(await liveKit.createToken(code, "ana"))).toBe(404);
-  expect(await liveKit.roomExists(code)).toBe(false);
+  expect(await tryToJoin(await tokenFrom(liveKit, code))).toBe(404);
+  expect(await liveKit.getRoom(code)).toBeNull();
 });
 
 it("refuses a token signed with another secret", async () => {
@@ -42,7 +50,7 @@ it("refuses a token signed with another secret", async () => {
     limits,
   );
 
-  expect(await tryToJoin(await stranger.createToken(code, "ana"))).toBe(401);
+  expect(await tryToJoin(await tokenFrom(stranger, code))).toBe(401);
 });
 
 it("creates a room with the configured limits", async () => {
@@ -62,5 +70,27 @@ it("creates a room with the configured limits", async () => {
     maxParticipants: 3,
     emptyTimeout: 45,
     departureTimeout: 45,
+  });
+});
+
+it("gives access to one room only, and never to a microphone", async () => {
+  const code = randomUUID();
+
+  const access = await liveKit.createAccess(code, {
+    identity: "ana",
+    nickname: "Ana",
+  });
+
+  expect(access.url).toBe(config.url);
+  const { name, sub, video } = await new TokenVerifier(
+    config.apiKey,
+    config.apiSecret,
+  ).verify(access.token);
+  expect({ name, sub }).toEqual({ name: "Ana", sub: "ana" });
+  expect(video).toEqual({
+    roomJoin: true,
+    room: code,
+    canPublishData: false,
+    canPublishSources: ["camera", "screen_share", "screen_share_audio"],
   });
 });

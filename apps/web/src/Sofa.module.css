@@ -11,10 +11,23 @@
 
 /* The row of heads curves up at the middle, following the back of the sofa. */
 .seat {
+  position: relative;
   aspect-ratio: 1 / 1.15;
+  overflow: hidden;
+  border-radius: 50% 50% 0 0;
+}
+
+.seat::before,
+.seat::after {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  content: "";
+}
+
+.seat::before {
   border: 2px dashed var(--color-border);
   border-bottom: 0;
-  border-radius: 50% 50% 0 0;
 }
 
 .seat:nth-child(1) {
@@ -45,8 +58,10 @@
   transform: translateY(12%);
 }
 
-.taken {
-  border: 0;
+/* The person, who rises from behind the sofa and goes back down. */
+.seat::after {
+  transform: translateY(101%);
+  transition: transform 700ms ease-in-out;
   background:
     radial-gradient(
       circle at 36% 38%,
@@ -59,6 +74,16 @@
       transparent 6%
     ),
     var(--person);
+}
+
+.taken::after {
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .seat::after {
+    transition: none;
+  }
 }
 
 .front {

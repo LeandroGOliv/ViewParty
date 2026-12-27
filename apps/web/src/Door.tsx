@@ -1,15 +1,15 @@
 import { type ReactNode, useEffect, useRef } from "react";
 import styles from "./Door.module.css";
-import { Sofa } from "./Sofa.tsx";
+import { type Seats, Sofa } from "./Sofa.tsx";
 
 type Props = {
   title: string;
   text: string;
-  /** How many of the six seats of the sofa are taken. */
-  seats: number;
+  /** How many of the six seats of the sofa are taken. Random when there is no room. */
+  seats: Seats;
   /** For screens that replace another one, so that screen readers notice. */
   focusTitle?: boolean;
-  children: ReactNode;
+  children?: ReactNode;
 };
 
 /** The screens before and after the room. */
@@ -31,7 +31,7 @@ export function Door({ title, text, seats, focusTitle, children }: Props) {
         </div>
         <Sofa seats={seats} />
       </div>
-      <div className={styles.panel}>{children}</div>
+      {children && <div className={styles.panel}>{children}</div>}
     </main>
   );
 }
