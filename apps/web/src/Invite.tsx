@@ -1,10 +1,11 @@
 import { useState } from "react";
 import styles from "./Invite.module.css";
+import { roomPath } from "./route.ts";
 import { Button } from "./ui/Button.tsx";
 
 export function Invite({ code }: { code: string }) {
   const [message, setMessage] = useState("");
-  const link = `${location.origin}/s/${code}`;
+  const link = location.origin + roomPath(code);
 
   async function copy() {
     try {

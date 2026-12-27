@@ -24,8 +24,11 @@ Run from the root:
   calls it through the client in `src/api.ts`.
 - `src/app.ts` and what it imports are type-checked by the web app too, so they must
   not depend on Node's global types. `apps/web/tsconfig.browser.json` enforces this.
-- `apps/server/src/livekit.ts`: the only code that administers LiveKit. No route
-  gives tokens yet, because that needs the join flow.
+- `apps/server/src/livekit.ts`: the only code that administers LiveKit and
+  issues tokens.
+- `apps/web/src/session.ts`: enters a room. LiveKit does not tell the browser why it
+  refuses someone, so the reason is asked to the server.
+- `apps/web/src/route.ts`: the only two addresses, `/` and `/s/<room code>`.
 - `apps/web/src/Door.tsx`: layout of the screens before and after the room.
 - `apps/web/src/storage.ts`: the only code that reads and writes the browser's storage.
 - `apps/web/src/ui`: design tokens and basic components. Use the tokens of `tokens.css`

@@ -1,10 +1,18 @@
-import { AccessToken, RoomServiceClient } from "livekit-server-sdk";
+import {
+  AccessToken,
+  RoomServiceClient,
+  TrackSource,
+} from "livekit-server-sdk";
+import type { Rooms } from "./app.ts";
 import type { LiveKitConfig, RoomLimits } from "./config.ts";
+
+// Only for joining. LiveKit renews the token of who is connected.
+const TOKEN_TTL_SECONDS = 5 * 60;
 
 export function createLiveKit(
   { url, apiKey, apiSecret }: LiveKitConfig,
   { maxParticipants, expirySeconds }: RoomLimits,
-) {
+): Rooms {
   // Browsers use the WebSocket address. The administration API is on the same
   // host and port, over HTTP.
   const rooms = new RoomServiceClient(
@@ -14,7 +22,7 @@ export function createLiveKit(
   );
 
   return {
-    async createRoom(code: string): Promise<void> {
+    async createRoom(code) {
       await rooms.createRoom({
         name: code,
         maxParticipants,
@@ -24,15 +32,37 @@ export function createLiveKit(
       });
     },
 
-    async roomExists(code: string): Promise<boolean> {
-      return (await rooms.listRooms([code])).length > 0;
+    async getRoom(code) {
+      const [room] = await rooms.listRooms([code]);
+      if (!room) return null;
+
+      // The count in the room itself is updated with some delay.
+      const participants = await rooms.listParticipants(code);
+      return {
+        identities: participants.map(({ identity }) => identity),
+        maxParticipants: room.maxParticipants,
+      };
     },
 
-    /** Issues a token to join one room. Identities are unique within a room. */
-    async createToken(code: string, identity: string): Promise<string> {
-      const token = new AccessToken(apiKey, apiSecret, { identity });
-      token.addGrant({ roomJoin: true, room: code });
-      return token.toJwt();
+    /** Lets one person join one room. Identities are unique within a room. */
+    async createAccess(code, { identity, nickname }) {
+      const token = new AccessToken(apiKey, apiSecret, {
+        identity,
+        name: nickname,
+        ttl: TOKEN_TTL_SECONDS,
+      });
+      token.addGrant({
+        roomJoin: true,
+        room: code,
+        canPublishData: false,
+        // There is no voice chat, so not even a modified page can open a microphone.
+        canPublishSources: [
+          TrackSource.CAMERA,
+          TrackSource.SCREEN_SHARE,
+          TrackSource.SCREEN_SHARE_AUDIO,
+        ],
+      });
+      return { url, token: await token.toJwt() };
     },
   };
 }

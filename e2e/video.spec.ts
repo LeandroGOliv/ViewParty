@@ -7,8 +7,9 @@ const config = readLiveKitConfig(process.env);
 const liveKit = createLiveKit(config, readRoomLimits(process.env));
 
 async function join(page: Page, code: string, identity: string) {
-  const token = await liveKit.createToken(code, identity);
-  const access = new URLSearchParams({ url: config.url, token });
+  const access = new URLSearchParams(
+    await liveKit.createAccess(code, { identity, nickname: identity }),
+  );
   await page.goto(`/video-test.html#${access}`);
 }
 

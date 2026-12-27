@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { createApp } from "./app.ts";
+import { createApp, type Rooms } from "./app.ts";
 
 const PASSWORD = "senha-do-grupo";
 
@@ -10,9 +10,17 @@ afterEach(() => {
 function setup() {
   let time = 0;
   const createRoom = vi.fn(async (_code: string) => {});
+  const getRoom = vi.fn<Rooms["getRoom"]>(async () => ({
+    identities: ["ana", "bia"],
+    maxParticipants: 6,
+  }));
+  const createAccess = vi.fn<Rooms["createAccess"]>(async () => ({
+    url: "ws://livekit",
+    token: "token",
+  }));
   const app = createApp({
     groupPassword: PASSWORD,
-    rooms: { createRoom },
+    rooms: { createRoom, getRoom, createAccess },
     getOrigin: (c) => c.req.header("test-origin") ?? "someone",
     now: () => time,
   });
@@ -20,6 +28,14 @@ function setup() {
   return {
     app,
     createRoom,
+    getRoom,
+    createAccess,
+    join: (nickname: unknown) =>
+      app.request("/api/rooms/abc/participants", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ nickname }),
+      }),
     wait: (minutes: number) => {
       time += minutes * 60_000;
     },
@@ -167,4 +183,87 @@ it("never writes the password to logs or answers", async () => {
   expect(written).toContain("connection refused");
   expect(written).not.toContain(typed);
   expect(written).not.toContain(PASSWORD);
+});
+
+it("tells how full a room is", async () => {
+  const { app, getRoom } = setup();
+
+  const response = await app.request("/api/rooms/abc");
+
+  expect(getRoom).toHaveBeenCalledWith("abc");
+  expect(response.status).toBe(200);
+  expect(await response.json()).toEqual({ participants: 2, full: false });
+
+  getRoom.mockResolvedValue({ identities: ["ana"], maxParticipants: 1 });
+  const full = await app.request("/api/rooms/abc");
+  expect(await full.json()).toEqual({ participants: 1, full: true });
+});
+
+it("gives access to one room, with a new identity each time", async () => {
+  const { createAccess, join } = setup();
+
+  const response = await join("  Ana   Lu ");
+  await join("Ana Lu");
+
+  expect(response.status).toBe(200);
+  expect(await response.json()).toEqual({
+    url: "ws://livekit",
+    token: "token",
+  });
+  const [first, second] = createAccess.mock.calls;
+  expect(first?.[0]).toBe("abc");
+  expect(first?.[1].nickname).toBe("Ana Lu");
+  expect(second?.[1].nickname).toBe("Ana Lu");
+  expect(second?.[1].identity).not.toBe(first?.[1].identity);
+});
+
+it.each([[undefined], [1], [""], ["   "], ["\u200b"], ["x".repeat(25)]])(
+  "refuses the nickname %j",
+  async (nickname) => {
+    const { createAccess, join } = setup();
+
+    const response = await join(nickname);
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ error: "invalid_nickname" });
+    expect(createAccess).not.toHaveBeenCalled();
+  },
+);
+
+it("gives no access to a full room", async () => {
+  const { createAccess, getRoom, join } = setup();
+  getRoom.mockResolvedValue({ identities: ["ana"], maxParticipants: 1 });
+
+  const response = await join("Bia");
+
+  expect(response.status).toBe(409);
+  expect(await response.json()).toEqual({ error: "room_full" });
+  expect(createAccess).not.toHaveBeenCalled();
+});
+
+it("says that a room does not exist", async () => {
+  const { app, getRoom, join } = setup();
+  getRoom.mockResolvedValue(null);
+
+  for (const response of [
+    await join("Bia"),
+    await app.request("/api/rooms/abc"),
+  ]) {
+    expect(response.status).toBe(404);
+    expect(await response.json()).toEqual({ error: "room_not_found" });
+  }
+});
+
+it("cannot check a room while LiveKit is down", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  const { app, getRoom, join } = setup();
+  getRoom.mockRejectedValue(new Error("connection refused"));
+
+  for (const response of [
+    await join("Bia"),
+    await app.request("/api/rooms/abc"),
+  ]) {
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({ error: "unavailable" });
+  }
 });

@@ -1,0 +1,29 @@
+import { Room } from "livekit-client";
+import { checkRoom, type Refusal, requestAccess } from "./api.ts";
+
+export type EnterResult = { status: "entered"; room: Room } | Refusal;
+
+export async function enterRoom(
+  code: string,
+  nickname: string,
+): Promise<EnterResult> {
+  const access = await requestAccess(code, nickname);
+  if (access.status !== "allowed") return access;
+
+  const room = new Room();
+  try {
+    await room.connect(access.url, access.token);
+    return { status: "entered", room };
+  } catch (error) {
+    console.error(error);
+    return { status: await findReason(code) };
+  }
+}
+
+// LiveKit also refuses who arrives late for the last seat, but the browser hides its
+// answer. The server knows whether the room is full or gone.
+async function findReason(code: string) {
+  const room = await checkRoom(code);
+  if (room.status === "open") return room.full ? "full" : "unavailable";
+  return room.status;
+}

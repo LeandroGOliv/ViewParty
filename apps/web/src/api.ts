@@ -5,6 +5,10 @@ const TIMEOUT_MS = 10_000;
 
 const api = hc<AppType>("/");
 
+const withTimeout = () => ({
+  init: { signal: AbortSignal.timeout(TIMEOUT_MS) },
+});
+
 export type CreateRoomResult =
   | { status: "created"; code: string }
   | { status: "wrong_password" }
@@ -15,7 +19,7 @@ export async function createRoom(password: string): Promise<CreateRoomResult> {
   try {
     const response = await api.api.rooms.$post(
       { json: { password } },
-      { init: { signal: AbortSignal.timeout(TIMEOUT_MS) } },
+      withTimeout(),
     );
 
     switch (response.status) {
@@ -30,6 +34,58 @@ export async function createRoom(password: string): Promise<CreateRoomResult> {
           minutes: Math.ceil(retryAfterSeconds / 60),
         };
       }
+      default:
+        return { status: "unavailable" };
+    }
+  } catch {
+    return { status: "unavailable" };
+  }
+}
+
+export type CheckRoomResult =
+  | { status: "open"; participants: number; full: boolean }
+  | { status: "gone" }
+  | { status: "unavailable" };
+
+export async function checkRoom(code: string): Promise<CheckRoomResult> {
+  try {
+    const response = await api.api.rooms[":code"].$get(
+      { param: { code } },
+      withTimeout(),
+    );
+    if (response.status === 404) return { status: "gone" };
+    if (response.status !== 200) return { status: "unavailable" };
+    return { status: "open", ...(await response.json()) };
+  } catch {
+    return { status: "unavailable" };
+  }
+}
+
+export type Refusal = {
+  status: "full" | "gone" | "invalid_nickname" | "unavailable";
+};
+export type AccessResult =
+  { status: "allowed"; url: string; token: string } | Refusal;
+
+export async function requestAccess(
+  code: string,
+  nickname: string,
+): Promise<AccessResult> {
+  try {
+    const response = await api.api.rooms[":code"].participants.$post(
+      { param: { code }, json: { nickname } },
+      withTimeout(),
+    );
+
+    switch (response.status) {
+      case 200:
+        return { status: "allowed", ...(await response.json()) };
+      case 400:
+        return { status: "invalid_nickname" };
+      case 404:
+        return { status: "gone" };
+      case 409:
+        return { status: "full" };
       default:
         return { status: "unavailable" };
     }

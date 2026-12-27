@@ -3,6 +3,7 @@ import { type CreateRoomResult, createRoom } from "./api.ts";
 import styles from "./Door.module.css";
 import { Door } from "./Door.tsx";
 import { Invite } from "./Invite.tsx";
+import { navigate, roomPath } from "./route.ts";
 import { forget, recall, remember } from "./storage.ts";
 import { Button } from "./ui/Button.tsx";
 import { Notice } from "./ui/Notice.tsx";
@@ -62,6 +63,9 @@ export function Home() {
         focusTitle
       >
         <Invite code={code} />
+        <Button variant="primary" onClick={() => navigate(roomPath(code))}>
+          Entrar na sala
+        </Button>
       </Door>
     );
   }

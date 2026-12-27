@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { createRoom } from "./api.ts";
+import { checkRoom, createRoom, requestAccess } from "./api.ts";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -80,4 +80,50 @@ it("gives up after 10 seconds", async () => {
 
   expect(await createRoom("senha")).toEqual({ status: "unavailable" });
   expect(timeout).toHaveBeenCalledWith(10_000);
+});
+
+it("checks how full a room is", async () => {
+  const stub = stubFetch(async () =>
+    Response.json({ participants: 2, full: false }),
+  );
+
+  expect(await checkRoom("abc")).toEqual({
+    status: "open",
+    participants: 2,
+    full: false,
+  });
+  expect(stub.mock.calls[0]?.[0]).toBe("/api/rooms/abc");
+});
+
+it("gets access to a room", async () => {
+  const stub = stubFetch(async () =>
+    Response.json({ url: "ws://livekit", token: "token" }),
+  );
+
+  expect(await requestAccess("abc", "Ana")).toEqual({
+    status: "allowed",
+    url: "ws://livekit",
+    token: "token",
+  });
+  expect(stub.mock.calls[0]?.[0]).toBe("/api/rooms/abc/participants");
+  expect(stub.mock.calls[0]?.[1]?.body).toBe('{"nickname":"Ana"}');
+});
+
+it.each([
+  [404, "gone"],
+  [409, "full"],
+  [400, "invalid_nickname"],
+  [503, "unavailable"],
+])("understands the refusal %i", async (status, meaning) => {
+  stubFetch(async () => Response.json({ error: "x" }, { status }));
+
+  expect(await requestAccess("abc", "Ana")).toEqual({ status: meaning });
+});
+
+it("understands that a room is gone or cannot be checked", async () => {
+  stubFetch(async () => Response.json({ error: "x" }, { status: 404 }));
+  expect(await checkRoom("abc")).toEqual({ status: "gone" });
+
+  stubFetch(async () => new Response("", { status: 500 }));
+  expect(await checkRoom("abc")).toEqual({ status: "unavailable" });
 });
