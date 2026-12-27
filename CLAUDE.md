@@ -26,7 +26,10 @@ Run from the root:
   not depend on Node's global types. `apps/web/tsconfig.browser.json` enforces this.
 - `apps/server/src/livekit.ts`: the only code that administers LiveKit. No route uses it
   yet, because giving tokens needs the join flow.
-- `apps/web/video-test.html`: technical page for `e2e`, not part of the build.
+- `apps/web/src/ui`: design tokens and basic components. Use the tokens of `tokens.css`
+  instead of fixed colors, sizes and fonts.
+- `apps/web/video-test.html` and `apps/web/ui-test.html`: technical pages for `e2e`, not
+  part of the build. The second one shows the basic components.
 - In development, Vite proxies `/api` to the server. There is no CORS setup.
 - Read the decisions in [docs/adr](docs/adr) before changing the architecture, and
   add one when making a new decision.

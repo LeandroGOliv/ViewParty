@@ -1,0 +1,31 @@
+# 9. Use the "Sofá" design with colors based on Omni
+
+- Status: Accepted
+- Date: 2026-12-27
+
+## Context
+
+The screens from issue #5 on need one visual direction. Three navigable prototypes were
+compared (Cinema, Sofá and Canal), and then thirteen color schemes for the chosen one.
+The prototypes were throwaway. Commit `7a3b79f` keeps the final round: Sofá in nine color
+schemes.
+
+## Decision
+
+- **Direction:** Sofá. Round shapes, one color per participant, and a six-seat sofa
+  that shows how full a room is. The stage is on the left and the thumbnails are on
+  the right; on phones they go below the stage.
+- **Colors:** a dark theme based on the Omni editor theme. Borders and secondary text
+  are lighter than in the original, for contrast.
+- **Number keys:** each stream shows its number, and pressing it puts the stream on
+  the stage. On phones the numbers are hidden.
+- **Tokens:** CSS custom properties in `apps/web/src/ui/tokens.css`, named by purpose.
+  Components use CSS Modules, which Vite supports without another dependency.
+- **Fonts:** Baloo 2 and Nunito Sans, served by the app instead of Google Fonts, so
+  that visitors' addresses are not sent to a third party.
+
+## Consequences
+
+- A unit test checks the contrast of the tokens against WCAG AA.
+- A light theme (#18) can replace the values of the colors without touching components.
+- The sofa, the stage and the number keys are built by the issues of their screens.
