@@ -72,7 +72,7 @@ export function Home({ onCreate }: Props) {
     <Door
       title="ViewParty"
       text="Mostre sua tela e sua câmera para até cinco amigos. Quem recebe o link entra, sem conta."
-      seats={3}
+      seats="random"
     >
       <form className={styles.form} onSubmit={submit} noValidate>
         <TextField
