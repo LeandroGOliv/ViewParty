@@ -7,6 +7,8 @@ import { recall, remember } from "./storage.ts";
 vi.mock("./api.ts", () => ({ createRoom: vi.fn() }));
 
 beforeEach(() => {
+  onCreate.mockClear();
+  remember("nickname", "Ana");
   vi.mocked(createRoom).mockReset();
   vi.mocked(createRoom).mockResolvedValue({ status: "created", code: "abc" });
 });
@@ -16,6 +18,9 @@ afterEach(() => {
   localStorage.clear();
 });
 
+const onCreate = vi.fn();
+const nicknameField = () =>
+  screen.getByLabelText<HTMLInputElement>("Seu apelido");
 const passwordField = () => screen.queryByLabelText("Senha do grupo");
 const submit = () =>
   fireEvent.click(screen.getByRole("button", { name: "Criar sala" }));
@@ -26,31 +31,66 @@ function type(password: string) {
   });
 }
 
-it("creates a room, shows its link and saves the password", async () => {
-  render(<Home />);
+it("creates a room with a nickname, and remembers it and the password", async () => {
+  localStorage.clear();
+  render(<Home onCreate={onCreate} />);
+  fireEvent.change(nicknameField(), { target: { value: "  Bia " } });
   type("senha");
   submit();
 
-  await screen.findByRole("heading", { level: 1, name: "Sala criada" });
+  await vi.waitFor(() =>
+    expect(onCreate).toHaveBeenCalledExactlyOnceWith("abc", "Bia"),
+  );
   expect(createRoom).toHaveBeenCalledExactlyOnceWith("senha");
-  expect(screen.getByText(`${location.origin}/s/abc`)).toBeDefined();
   expect(recall("groupPassword")).toBe("senha");
+  expect(recall("nickname")).toBe("Bia");
+});
+
+it("fills in the last nickname", () => {
+  render(<Home onCreate={onCreate} />);
+
+  expect(nicknameField().value).toBe("Ana");
+});
+
+it.each([
+  ["", "Escreva um apelido para entrar."],
+  ["x".repeat(25), "Use um apelido de até 24 caracteres."],
+])("refuses the nickname %j before creating a room", (nickname, message) => {
+  remember("groupPassword", "senha");
+  render(<Home onCreate={onCreate} />);
+  fireEvent.change(nicknameField(), { target: { value: nickname } });
+  submit();
+
+  expect(screen.getByText(message)).toBeDefined();
+  expect(document.activeElement).toBe(nicknameField());
+  expect(createRoom).not.toHaveBeenCalled();
+});
+
+it("does not open the room of someone who left the page", async () => {
+  remember("groupPassword", "senha");
+  const { unmount } = render(<Home onCreate={onCreate} />);
+  submit();
+  unmount();
+
+  await vi.waitFor(() => expect(createRoom).toHaveBeenCalled());
+  await Promise.resolve();
+  expect(onCreate).not.toHaveBeenCalled();
 });
 
 it("does not ask for the password again", async () => {
   remember("groupPassword", "senha");
-  render(<Home />);
+  render(<Home onCreate={onCreate} />);
 
   expect(passwordField()).toBeNull();
   submit();
 
-  await screen.findByRole("heading", { name: "Sala criada" });
+  await vi.waitFor(() => expect(onCreate).toHaveBeenCalledOnce());
   expect(createRoom).toHaveBeenCalledExactlyOnceWith("senha");
 });
 
 it("refuses a wrong password and does not save it", async () => {
   vi.mocked(createRoom).mockResolvedValue({ status: "wrong_password" });
-  render(<Home />);
+  render(<Home onCreate={onCreate} />);
   type("errada");
   submit();
 
@@ -62,7 +102,7 @@ it("refuses a wrong password and does not save it", async () => {
 it("discards the saved password when the group changes it", async () => {
   remember("groupPassword", "antiga");
   vi.mocked(createRoom).mockResolvedValueOnce({ status: "wrong_password" });
-  render(<Home />);
+  render(<Home onCreate={onCreate} />);
   submit();
 
   expect(await screen.findByText(/^A senha do grupo mudou/)).toBeDefined();
@@ -70,12 +110,12 @@ it("discards the saved password when the group changes it", async () => {
 
   type("nova");
   submit();
-  await screen.findByRole("heading", { name: "Sala criada" });
+  await vi.waitFor(() => expect(onCreate).toHaveBeenCalledOnce());
   expect(recall("groupPassword")).toBe("nova");
 });
 
 it("asks for a password before calling the server", () => {
-  render(<Home />);
+  render(<Home onCreate={onCreate} />);
   submit();
 
   expect(screen.getByText("Digite a senha do grupo.")).toBeDefined();
@@ -98,7 +138,7 @@ it.each([
 ])("explains %j and keeps the saved password", async (result, message) => {
   remember("groupPassword", "senha");
   vi.mocked(createRoom).mockResolvedValue(result);
-  render(<Home />);
+  render(<Home onCreate={onCreate} />);
   submit();
 
   expect(await screen.findByText(message)).toBeDefined();
@@ -107,10 +147,10 @@ it.each([
 
 it("creates one room even when the button is pressed twice", async () => {
   remember("groupPassword", "senha");
-  render(<Home />);
+  render(<Home onCreate={onCreate} />);
   submit();
   fireEvent.click(screen.getByRole("button"));
 
-  await screen.findByRole("heading", { name: "Sala criada" });
+  await vi.waitFor(() => expect(onCreate).toHaveBeenCalledOnce());
   expect(createRoom).toHaveBeenCalledOnce();
 });
