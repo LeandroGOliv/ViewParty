@@ -1,4 +1,4 @@
-import type { Room } from "livekit-client";
+import { AudioPresets, type Room } from "livekit-client";
 
 /** Applied by the interface only. Two clicks at the same time may exceed it. */
 export const MAX_SCREENS = 2;
@@ -6,11 +6,26 @@ export const MAX_SCREENS = 2;
 const RESOLUTION = { width: 1920, height: 1080, frameRate: 60 };
 const MAX_BITRATE = 8_000_000;
 
+// Browsers prepare sound for voice calls by default, which ruins music and games.
+const SOUND = {
+  autoGainControl: false,
+  channelCount: 2,
+  echoCancellation: false,
+  noiseSuppression: false,
+  // Leaves out what this page plays: the streams of the others would go back to them.
+  restrictOwnAudio: true,
+};
+
 export type ShareResult = "started" | "canceled" | "denied" | "failed";
 
 /** Phones cannot, for example. */
 export function canShareScreen(): boolean {
   return Boolean(navigator.mediaDevices?.getDisplayMedia);
+}
+
+/** Only Chrome, Edge and similar ones do. There is no way to ask the browser. */
+export function canCaptureSound(): boolean {
+  return /\bChrom(e|ium)\//.test(navigator.userAgent);
 }
 
 export async function startScreenShare(room: Room): Promise<ShareResult> {
@@ -22,6 +37,8 @@ export async function startScreenShare(room: Room): Promise<ShareResult> {
         // Games and films: prefer more frames to sharper ones.
         contentHint: "motion",
         surfaceSwitching: "include",
+        audio: SOUND,
+        systemAudio: "include",
       },
       {
         screenShareEncoding: {
@@ -30,6 +47,10 @@ export async function startScreenShare(room: Room): Promise<ShareResult> {
         },
         degradationPreference: "maintain-framerate",
         simulcast: false,
+        audioPreset: AudioPresets.musicHighQualityStereo,
+        forceStereo: true,
+        // It saves data by cutting the quiet parts, which music has.
+        dtx: false,
       },
     );
     return "started";

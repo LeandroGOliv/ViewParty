@@ -11,6 +11,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createFakeRoom, createFakeTrack } from "./fake-room.ts";
 import { RoomView } from "./RoomView.tsx";
 import {
+  canCaptureSound,
   canShareScreen,
   startScreenShare,
   stopScreenShare,
@@ -18,12 +19,18 @@ import {
 
 vi.mock("./screen-share.ts", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./screen-share.ts")>()),
+  canCaptureSound: vi.fn(),
   canShareScreen: vi.fn(),
   startScreenShare: vi.fn(),
   stopScreenShare: vi.fn(),
 }));
 
 beforeEach(() => {
+  // Missing in jsdom.
+  HTMLDialogElement.prototype.showModal = function () {
+    this.open = true;
+  };
+  vi.mocked(canCaptureSound).mockReturnValue(true);
   vi.mocked(canShareScreen).mockReturnValue(true);
   vi.mocked(startScreenShare).mockReset();
   vi.mocked(startScreenShare).mockResolvedValue("started");
@@ -109,6 +116,14 @@ it("shows everyone the same order when two people arrive together", () => {
 
 const screenOf = (nickname: string) =>
   screen.queryByRole("figure", { name: `Tela de ${nickname}` });
+async function choose() {
+  fireEvent.click(shareButton() as HTMLElement);
+  await act(async () => {
+    fireEvent.click(
+      screen.getByRole("button", { name: "Escolher o que mostrar" }),
+    );
+  });
+}
 const shareButton = () =>
   screen.queryByRole("button", { name: /^(Mostrar|Parar) tela$/ });
 
@@ -153,7 +168,7 @@ it("removes a screen that ended", () => {
 it("starts and stops the person's own screen, with a preview", async () => {
   const { emit, publish, room } = setup();
 
-  await act(async () => fireEvent.click(shareButton() as HTMLElement));
+  await choose();
   expect(startScreenShare).toHaveBeenCalledExactlyOnceWith(room);
 
   act(() => {
@@ -171,8 +186,9 @@ it("asks the browser only once at a time", async () => {
   vi.mocked(startScreenShare).mockReturnValue(new Promise(() => {}));
   setup();
 
+  await choose();
   fireEvent.click(shareButton() as HTMLElement);
-  fireEvent.click(shareButton() as HTMLElement);
+  expect(screen.queryByRole("dialog")).toBeNull();
   expect(startScreenShare).toHaveBeenCalledOnce();
 });
 
@@ -219,10 +235,10 @@ it("says nothing when the person cancels the choice", async () => {
   vi.mocked(startScreenShare).mockResolvedValue("canceled");
   setup();
 
-  await act(async () => fireEvent.click(shareButton() as HTMLElement));
+  await choose();
   expect(screen.queryByRole("alert")).toBeNull();
 
-  await act(async () => fireEvent.click(shareButton() as HTMLElement));
+  await choose();
   expect(startScreenShare).toHaveBeenCalledTimes(2);
 });
 
@@ -235,10 +251,10 @@ it.each([
     vi.mocked(startScreenShare).mockResolvedValueOnce(result);
     setup();
 
-    await act(async () => fireEvent.click(shareButton() as HTMLElement));
+    await choose();
     expect(screen.getByRole("alert").textContent).toMatch(text);
 
-    await act(async () => fireEvent.click(shareButton() as HTMLElement));
+    await choose();
     expect(screen.queryByRole("alert")).toBeNull();
   },
 );
@@ -260,4 +276,112 @@ it("only watches where the browser cannot capture a screen", () => {
     emit(RoomEvent.TrackSubscribed);
   });
   expect(screenOf("Bia")).not.toBeNull();
+});
+
+it("explains the echo before sharing, and can be canceled", () => {
+  setup();
+  fireEvent.click(shareButton() as HTMLElement);
+
+  const panel = screen.getByRole("dialog", { name: "Mostrar tela" });
+  expect(panel.textContent).toMatch(/som do computador inteiro.*vozes/);
+  expect(panel.textContent).toMatch(/escolha uma aba/);
+
+  fireEvent.click(within(panel).getByRole("button", { name: "Cancelar" }));
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(startScreenShare).not.toHaveBeenCalled();
+});
+
+it("says when the browser cannot capture sound", () => {
+  vi.mocked(canCaptureSound).mockReturnValue(false);
+  setup();
+  fireEvent.click(shareButton() as HTMLElement);
+
+  expect(screen.getByRole("dialog").textContent).toMatch(
+    /Este navegador mostra a tela sem som/,
+  );
+});
+
+function shareWithSound(
+  { add, emit, publish }: ReturnType<typeof setup>,
+  ...names: string[]
+) {
+  const tracks = names.map(() => createFakeTrack());
+  act(() => {
+    names.forEach((name, index) => {
+      add(name, name, index + 2);
+      publish(name, Track.Source.ScreenShare);
+      publish(name, Track.Source.ScreenShareAudio, tracks[index]);
+    });
+    emit(RoomEvent.TrackSubscribed);
+  });
+  return tracks;
+}
+
+const soundOf = (nickname: string) =>
+  screenOf(nickname)?.querySelector("audio") as HTMLAudioElement;
+
+it("plays each screen with its own volume", () => {
+  const [bia, caio] = shareWithSound(setup(), "Bia", "Caio");
+  expect(bia?.attach).toHaveBeenCalledWith(soundOf("Bia"));
+  expect(caio?.attach).toHaveBeenCalledWith(soundOf("Caio"));
+
+  fireEvent.change(screen.getByLabelText("Volume de Bia"), {
+    target: { value: "30" },
+  });
+  expect(soundOf("Bia").volume).toBeCloseTo(0.3);
+  expect(soundOf("Caio").volume).toBe(1);
+
+  fireEvent.click(screen.getByRole("button", { name: "Silenciar Caio" }));
+  expect(soundOf("Caio").muted).toBe(true);
+  expect(soundOf("Bia").muted).toBe(false);
+
+  fireEvent.click(screen.getByRole("button", { name: "Ativar som de Caio" }));
+  expect(soundOf("Caio").muted).toBe(false);
+});
+
+it("says that a screen has no sound", () => {
+  const { add, emit, publish } = setup();
+  act(() => {
+    add("bia", "Bia");
+    publish("bia", Track.Source.ScreenShare);
+    emit(RoomEvent.TrackSubscribed);
+  });
+
+  expect(
+    within(screenOf("Bia") as HTMLElement).getByText("Sem som"),
+  ).toBeDefined();
+  expect(screen.queryByLabelText("Volume de Bia")).toBeNull();
+});
+
+it("never plays the person's own sound back", () => {
+  const { emit, publish } = setup();
+  const sound = createFakeTrack();
+  act(() => {
+    publish("me", Track.Source.ScreenShare);
+    publish("me", Track.Source.ScreenShareAudio, sound);
+    emit(RoomEvent.LocalTrackPublished);
+  });
+
+  const mine = within(screenOf("Ana (você)") as HTMLElement);
+  expect(mine.getByText("Com som")).toBeDefined();
+  expect(sound.attach).not.toHaveBeenCalled();
+});
+
+it("offers to turn the sound on when the browser blocks it", () => {
+  const room = setup();
+  const button = () => screen.queryByRole("button", { name: "Ativar o som" });
+  expect(button()).toBeNull();
+
+  act(() => {
+    room.allowSound(false);
+    room.emit(RoomEvent.AudioPlaybackStatusChanged);
+  });
+  fireEvent.click(button() as HTMLElement);
+  expect(room.startAudio).toHaveBeenCalledOnce();
+
+  act(() => {
+    room.allowSound(true);
+    room.emit(RoomEvent.AudioPlaybackStatusChanged);
+  });
+  expect(button()).toBeNull();
 });

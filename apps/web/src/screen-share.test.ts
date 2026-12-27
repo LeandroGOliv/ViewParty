@@ -1,6 +1,10 @@
 import type { Room } from "livekit-client";
 import { afterEach, expect, it, vi } from "vitest";
-import { canShareScreen, startScreenShare } from "./screen-share.ts";
+import {
+  canCaptureSound,
+  canShareScreen,
+  startScreenShare,
+} from "./screen-share.ts";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -37,6 +41,42 @@ it("captures movement at 1080p and 60 frames per second", async () => {
       screenShareEncoding: { maxBitrate: 8_000_000, maxFramerate: 60 },
     }),
   );
+});
+
+it("captures the sound as music, not as voice", async () => {
+  const { room, setScreenShareEnabled } = setup(async () => {});
+
+  await startScreenShare(room);
+
+  expect(setScreenShareEnabled).toHaveBeenCalledExactlyOnceWith(
+    true,
+    expect.objectContaining({
+      audio: {
+        autoGainControl: false,
+        channelCount: 2,
+        echoCancellation: false,
+        noiseSuppression: false,
+        // What the app itself plays would come back to who is streaming it.
+        restrictOwnAudio: true,
+      },
+      systemAudio: "include",
+    }),
+    expect.objectContaining({
+      audioPreset: { maxBitrate: 128_000 },
+      dtx: false,
+      forceStereo: true,
+    }),
+  );
+});
+
+it.each([
+  ["Chrome/161.0.0.0 Safari/537.36", true],
+  ["Chrome/161.0.0.0 Safari/537.36 Edg/161.0.0.0", true],
+  ["Gecko/20100101 Firefox/150.0", false],
+  ["Version/26.0 Safari/605.1.15", false],
+])("knows whether %s captures sound", (userAgent, expected) => {
+  vi.stubGlobal("navigator", { userAgent });
+  expect(canCaptureSound()).toBe(expected);
 });
 
 const refuse = (name: string, message: string) => async () => {

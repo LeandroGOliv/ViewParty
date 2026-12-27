@@ -1,30 +1,14 @@
-import { type Browser, expect, type Page, test } from "@playwright/test";
-import { createRoom, enter, newPerson, people } from "./app.ts";
-
-const screenOf = (page: Page, nickname: string) =>
-  page.getByRole("figure", { name: `Tela de ${nickname}` });
-const share = (page: Page) =>
-  page.getByRole("button", { name: "Mostrar tela" }).click();
-
-async function join(browser: Browser, code: string, nickname: string) {
-  const page = await newPerson(browser);
-  await enter(page, code, nickname);
-  await expect(people(page)).not.toHaveCount(0);
-  return page;
-}
-
-/** Decoding must start and go on, not stop at the first frames. */
-async function expectToPlay(page: Page, nickname: string) {
-  const video = screenOf(page, nickname).locator("video");
-  const countFrames = () =>
-    video.evaluate(
-      (element: HTMLVideoElement) =>
-        element.getVideoPlaybackQuality().totalVideoFrames,
-    );
-  await expect.poll(countFrames, { timeout: 15_000 }).toBeGreaterThan(0);
-  const before = await countFrames();
-  await expect.poll(countFrames).toBeGreaterThan(before + 10);
-}
+import { expect, test } from "@playwright/test";
+import {
+  createRoom,
+  enter,
+  expectToPlay,
+  join,
+  newPerson,
+  people,
+  screenOf,
+  share,
+} from "./app.ts";
 
 test("a screen reaches who is there and who arrives later, until it stops", async ({
   browser,
@@ -101,7 +85,7 @@ test("a third person waits for one of the two screens to end", async ({
 
   await ana.getByRole("button", { name: "Parar tela" }).click();
   await expect(button).not.toHaveAttribute("aria-disabled");
-  await button.click();
+  await share(caio);
   await expectToPlay(bia, "Caio");
 });
 

@@ -8,7 +8,12 @@ import { StreamTile } from "./StreamTile.tsx";
 import { MAX_SCREENS } from "./screen-share.ts";
 import { Button } from "./ui/Button.tsx";
 import { Notice } from "./ui/Notice.tsx";
-import { usePeople, useReconnecting, useScreens } from "./use-room.ts";
+import {
+  usePeople,
+  useReconnecting,
+  useScreens,
+  useSoundBlocked,
+} from "./use-room.ts";
 
 type Props = { room: Room; code: string; onLeave: () => void };
 
@@ -16,6 +21,7 @@ export function RoomView({ room, code, onLeave }: Props) {
   const people = usePeople(room);
   const screens = useScreens(room, people);
   const reconnecting = useReconnecting(room);
+  const soundBlocked = useSoundBlocked(room);
   const heading = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => heading.current?.focus(), []);
@@ -28,6 +34,11 @@ export function RoomView({ room, code, onLeave }: Props) {
         {screens.length > 0 && <Invite code={code} compact />}
       </header>
       {reconnecting && <Notice>Reconectando…</Notice>}
+      {soundBlocked && (
+        <Button variant="primary" onClick={() => room.startAudio()}>
+          Ativar o som
+        </Button>
+      )}
       {screens.length > 0 ? (
         <section className={styles.streams} aria-label="Transmissões">
           {screens.map((stream) => (

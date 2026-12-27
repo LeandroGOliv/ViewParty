@@ -38,11 +38,17 @@ export function createFakeRoom(nickname = "Ana") {
       return room;
     },
     disconnect: vi.fn(async () => {}),
+    canPlaybackAudio: true,
+    startAudio: vi.fn(async () => {}),
   };
 
   return {
     room: room as unknown as Room,
     disconnect: room.disconnect,
+    startAudio: room.startAudio,
+    allowSound(allowed: boolean) {
+      room.canPlaybackAudio = allowed;
+    },
     emit(event: RoomEvent, ...args: unknown[]) {
       for (const listener of listeners.get(event) ?? []) listener(...args);
     },

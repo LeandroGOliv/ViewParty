@@ -1,5 +1,6 @@
 import type { Room } from "livekit-client";
 import { useState } from "react";
+import { SharePanel } from "./SharePanel.tsx";
 import {
   canShareScreen,
   type ShareResult,
@@ -18,6 +19,7 @@ const PROBLEMS: Partial<Record<ShareResult, string>> = {
 type Props = { room: Room; sharing: boolean; full: boolean };
 
 export function ShareControls({ room, sharing, full }: Props) {
+  const [open, setOpen] = useState(false);
   const [choosing, setChoosing] = useState(false);
   const [result, setResult] = useState<ShareResult>();
 
@@ -28,8 +30,7 @@ export function ShareControls({ room, sharing, full }: Props) {
   }
 
   async function start() {
-    if (choosing) return;
-    setResult(undefined);
+    setOpen(false);
     setChoosing(true);
     setResult(await startScreenShare(room));
     setChoosing(false);
@@ -39,19 +40,31 @@ export function ShareControls({ room, sharing, full }: Props) {
     return <Button onClick={() => stopScreenShare(room)}>Parar tela</Button>;
   }
 
+  const blockedReason = full
+    ? "Já há duas telas no ar. Espere uma terminar."
+    : undefined;
   const problem = result && PROBLEMS[result];
   return (
     <>
       {problem && <Notice tone="error">{problem}</Notice>}
       <Button
         variant="primary"
-        onClick={start}
-        blockedReason={
-          full ? "Já há duas telas no ar. Espere uma terminar." : undefined
-        }
+        onClick={() => {
+          if (choosing) return;
+          setResult(undefined);
+          setOpen(true);
+        }}
+        blockedReason={blockedReason}
       >
         Mostrar tela
       </Button>
+      {open && (
+        <SharePanel
+          blockedReason={blockedReason}
+          onChoose={start}
+          onClose={() => setOpen(false)}
+        />
+      )}
     </>
   );
 }
