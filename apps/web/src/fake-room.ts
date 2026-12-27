@@ -59,10 +59,15 @@ export function createFakeRoom(nickname = "Ana") {
       );
     },
     /** Publishes a track. Returns how to end it. */
-    publish(identity: string, source: Track.Source, track = createFakeTrack()) {
+    publish(
+      identity: string,
+      source: Track.Source,
+      track = createFakeTrack(),
+      isMuted = false,
+    ) {
       const participant =
         identity === "me" ? me : remoteParticipants.get(identity);
-      participant?.publications.set(source, { track });
+      participant?.publications.set(source, { track, isMuted });
       return () => participant?.publications.delete(source);
     },
     remove(identity: string) {

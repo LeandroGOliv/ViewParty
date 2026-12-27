@@ -18,6 +18,10 @@
   object-fit: contain;
 }
 
+.mirrored {
+  transform: scaleX(-1);
+}
+
 .caption {
   display: flex;
   flex-wrap: wrap;

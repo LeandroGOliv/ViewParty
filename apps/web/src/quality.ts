@@ -56,10 +56,11 @@ export async function changeQuality(
 
   const { width, height, frameRate, maxBitrate } = QUALITIES[quality];
   const encoding = { maxBitrate, maxFramerate: frameRate };
+  const { screenShareEncoding } = publication.options ?? {};
   // LiveKit publishes again with these after losing the connection.
   publication.options = {
     ...publication.options,
-    screenShareEncoding: encoding,
+    screenShareEncoding: { ...screenShareEncoding, ...encoding },
   };
 
   await track.mediaStreamTrack.applyConstraints({

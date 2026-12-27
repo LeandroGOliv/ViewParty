@@ -16,6 +16,8 @@ const STREAM_EVENTS = [
   RoomEvent.TrackUnsubscribed,
   RoomEvent.LocalTrackPublished,
   RoomEvent.LocalTrackUnpublished,
+  RoomEvent.TrackMuted,
+  RoomEvent.TrackUnmuted,
 ];
 
 const SOUND_EVENTS = [RoomEvent.AudioPlaybackStatusChanged];
@@ -70,6 +72,7 @@ export function usePeople(room: Room): Person[] {
 }
 
 export type Stream = {
+  kind: "screen" | "camera";
   person: Person;
   /** Missing while it is on the way. */
   track: Track | undefined;
@@ -77,28 +80,41 @@ export type Stream = {
   sound: Track | undefined;
 };
 
-/** The screens on air, in the order of their people. */
-export function useScreens(room: Room, people: Person[]): Stream[] {
+/** Everything on air, in the order of its people. */
+export function useStreams(room: Room, people: Person[]) {
   useRoomEvents(room, STREAM_EVENTS);
 
-  return people.flatMap((person) => {
-    const publication = person.participant.getTrackPublication(
-      Track.Source.ScreenShare,
-    );
-    if (!publication) return [];
+  const screens: Stream[] = [];
+  const cameras: Stream[] = [];
+  for (const person of people) {
+    const find = (source: Track.Source) =>
+      person.participant.getTrackPublication(source);
 
-    const sound = person.participant.getTrackPublication(
-      Track.Source.ScreenShareAudio,
-    );
-    return [
-      {
+    const screen = find(Track.Source.ScreenShare);
+    if (screen) {
+      const sound = find(Track.Source.ScreenShareAudio);
+      screens.push({
+        kind: "screen",
         person,
-        track: publication.track,
+        track: screen.track,
         hasSound: Boolean(sound),
         sound: sound?.track,
-      },
-    ];
-  });
+      });
+    }
+
+    const camera = find(Track.Source.Camera);
+    // LiveKit mutes a camera that stopped by itself, for example when unplugged.
+    if (camera && !camera.isMuted) {
+      cameras.push({
+        kind: "camera",
+        person,
+        track: camera.track,
+        hasSound: false,
+        sound: undefined,
+      });
+    }
+  }
+  return { screens, cameras };
 }
 
 /** Browsers may not play sound before the person clicks on the page. */

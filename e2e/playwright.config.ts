@@ -7,6 +7,20 @@ const SERVER_PORT = 3001;
 
 process.loadEnvFile(fileURLToPath(new URL("../.env.example", import.meta.url)));
 
+const MEASURES_NETWORK = /@network/;
+
+const chromium = {
+  ...devices["Desktop Chrome"],
+  launchOptions: {
+    args: [
+      // Answers the camera and screen prompts by itself.
+      "--use-fake-ui-for-media-stream",
+      // Replaces cameras and screens with an animated test pattern.
+      "--use-fake-device-for-media-stream=device-count=3",
+    ],
+  },
+};
+
 export default defineConfig({
   testDir: ".",
   fullyParallel: true,
@@ -21,19 +35,14 @@ export default defineConfig({
     trace: "retain-on-failure",
   },
   projects: [
+    { name: "chromium", grepInvert: MEASURES_NETWORK, use: chromium },
     {
-      name: "chromium",
-      use: {
-        ...devices["Desktop Chrome"],
-        launchOptions: {
-          args: [
-            // Answers the camera and screen prompts by itself.
-            "--use-fake-ui-for-media-stream",
-            // Replaces cameras and screens with an animated test pattern.
-            "--use-fake-device-for-media-stream",
-          ],
-        },
-      },
+      // After the others and one at a time: browsers underestimate the network on a busy computer.
+      name: "network",
+      grep: MEASURES_NETWORK,
+      dependencies: ["chromium"],
+      workers: 1,
+      use: chromium,
     },
   ],
   webServer: [

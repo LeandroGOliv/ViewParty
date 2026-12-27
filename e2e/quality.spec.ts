@@ -4,9 +4,11 @@ import {
   enter,
   expectToPlay,
   join,
+  measureSending,
   newPerson,
   people,
   screenOf,
+  sentVersions,
   share,
 } from "./app.ts";
 import { limitDownload } from "./slow-network.ts";
@@ -23,64 +25,15 @@ const receivedHeight = (page: Page) =>
     .locator("video")
     .evaluate((element: HTMLVideoElement) => element.videoHeight);
 
-/** A person whose outgoing video can be measured. */
-async function joinMeasured(page: Page, code: string) {
-  await page.addInitScript(() => {
-    const connections: RTCPeerConnection[] = [];
-    Object.assign(window, { connections });
-    const Original = window.RTCPeerConnection;
-    window.RTCPeerConnection = class extends Original {
-      constructor(configuration?: RTCConfiguration) {
-        super(configuration);
-        connections.push(this);
-      }
-    };
-  });
-  await enter(page, code, "Ana");
-  await expect(people(page)).not.toHaveCount(0);
-}
-
-type Version = {
-  active: boolean;
-  bytes: number;
-  height: number;
-  maxBitrate: number | undefined;
-  maxFramerate: number | undefined;
-};
-
-/** The versions of the video that are sent, from the smallest to the largest. */
-const sentVersions = (page: Page) =>
-  page.evaluate(async () => {
-    const connections: RTCPeerConnection[] = Reflect.get(window, "connections");
-    const versions: Version[] = [];
-    for (const connection of connections) {
-      const stats = [...(await connection.getStats()).values()];
-      for (const sender of connection.getSenders()) {
-        if (sender.track?.kind !== "video") continue;
-        for (const encoding of sender.getParameters().encodings) {
-          const sent = stats.find(
-            ({ type, rid }) => type === "outbound-rtp" && rid === encoding.rid,
-          );
-          versions.push({
-            active: encoding.active ?? true,
-            bytes: sent?.bytesSent ?? 0,
-            height: sent?.frameHeight ?? 0,
-            maxBitrate: encoding.maxBitrate,
-            maxFramerate: encoding.maxFramerate,
-          });
-        }
-      }
-    }
-    return versions;
-  });
-
-test("the quality changes without interrupting who watches", async ({
-  browser,
-}) => {
+test("the quality changes without interrupting who watches", {
+  tag: "@network",
+}, async ({ browser }) => {
   test.setTimeout(120_000);
   const code = await createRoom();
   const ana = await newPerson(browser);
-  await joinMeasured(ana, code);
+  await measureSending(ana);
+  await enter(ana, code, "Ana");
+  await expect(people(ana)).not.toHaveCount(0);
   const bia = await join(browser, code, "Bia");
   await bia.setViewportSize({ width: 1920, height: 1080 });
   await share(ana);
@@ -111,15 +64,15 @@ test("the quality changes without interrupting who watches", async ({
   await expect
     .poll(() => receivedHeight(bia), { timeout: LARGE_TIMEOUT })
     .toBe(1080);
-  await expectToPlay(bia, "Ana");
+  await expectToPlay(screenOf(bia, "Ana"));
   await expect(
     screenOf(bia, "Ana").locator('video[data-mark="same"]'),
   ).toHaveCount(1);
 });
 
-test("a slow connection gets the small version, and the others do not", async ({
-  browser,
-}) => {
+test("a slow connection gets the small version, and the others do not", {
+  tag: "@network",
+}, async ({ browser }) => {
   test.setTimeout(100_000);
   const code = await createRoom();
   const ana = await join(browser, code, "Ana");
@@ -153,7 +106,7 @@ test("a slow connection gets the small version, and the others do not", async ({
       { timeout: LARGE_TIMEOUT },
     )
     .toEqual(["1080 and 360"]);
-  await expectToPlay(slow, "Ana");
+  await expectToPlay(screenOf(slow, "Ana"));
   closeRelay();
 });
 
@@ -161,7 +114,9 @@ test("a version that nobody watches is not sent", async ({ browser }) => {
   test.setTimeout(60_000);
   const code = await createRoom();
   const ana = await newPerson(browser);
-  await joinMeasured(ana, code);
+  await measureSending(ana);
+  await enter(ana, code, "Ana");
+  await expect(people(ana)).not.toHaveCount(0);
   await share(ana);
   const active = async () =>
     (await sentVersions(ana)).map((version) => version.active);
