@@ -50,8 +50,10 @@ export default defineConfig({
             "media.autoplay.default": 0,
             "media.navigator.permission.disabled": true,
             "media.navigator.streams.fake": true,
-            // The LiveKit of the tests is on 127.0.0.1, which Firefox leaves out on Linux.
+            // On Linux, Firefox only reaches the LiveKit of the tests, on 127.0.0.1, when it
+            // may use that address and does not hide its own.
             "media.peerconnection.ice.loopback": true,
+            "media.peerconnection.ice.obfuscate_host_addresses": false,
             // Chromium is silent in tests, but Firefox plays on the speakers.
             "media.volume_scale": "0.0",
           },
