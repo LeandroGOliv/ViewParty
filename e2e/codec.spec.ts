@@ -10,7 +10,7 @@ import {
   share,
 } from "./app.ts";
 
-const CODEC = "av1";
+const CODEC = "h264";
 
 const diagnosis = (page: Page) =>
   page.getByRole("table", { name: "Diagnóstico" }).getByRole("row");
@@ -69,17 +69,13 @@ test("a browser without the codec of the screen still watches", async ({
   test.setTimeout(60_000);
   const code = await createRoom();
   const ana = await newPerson(browser);
-  await ana.addInitScript(
-    (codec) => localStorage.setItem("viewparty:codec", codec),
-    CODEC,
-  );
   await enter(ana, code, "Ana");
   await expect(people(ana)).not.toHaveCount(0);
   const bia = await join(browser, code, "Bia");
   await share(ana);
   await expectToPlay(screenOf(bia, "Ana"));
   await bia.keyboard.press("d");
-  await expect(diagnosis(bia).filter({ hasText: /AV1/i })).toHaveCount(1);
+  await expect(diagnosis(bia).filter({ hasText: /H264/i })).toHaveCount(1);
 
   const old = await newPerson(browser);
   await forgetCodec(old, CODEC);
