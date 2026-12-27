@@ -10,6 +10,7 @@ Run from the root:
 - `pnpm install`: install dependencies
 - `pnpm dev`: start the web app and the server
 - `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm build`: all must pass before a PR
+- `pnpm check`: typecheck, lint and tests. A Git hook runs it before each push
 - `pnpm format`: fix formatting and safe lint problems
 - `pnpm --filter @viewparty/server test`: tests of one app (or `@viewparty/web`)
 

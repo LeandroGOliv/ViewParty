@@ -8,12 +8,14 @@
     "node": ">=24 <25"
   },
   "scripts": {
+    "prepare": "git config core.hooksPath .githooks || exit 0",
     "dev": "pnpm --parallel --filter \"./apps/*\" dev",
     "build": "pnpm --parallel --filter \"./apps/*\" build",
     "typecheck": "pnpm --parallel --filter \"./apps/*\" typecheck",
     "lint": "biome check .",
     "format": "biome check --write .",
-    "test": "pnpm --parallel --filter \"./apps/*\" test"
+    "test": "node --test \"scripts/*.test.mjs\" && pnpm --parallel --filter \"./apps/*\" test",
+    "check": "pnpm typecheck && pnpm lint && pnpm test"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11"
