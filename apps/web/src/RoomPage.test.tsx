@@ -6,6 +6,7 @@ import {
   screen,
 } from "@testing-library/react";
 import { DisconnectReason, type Room, RoomEvent } from "livekit-client";
+import { StrictMode } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { checkRoom } from "./api.ts";
 import { createFakeRoom } from "./fake-room.ts";
@@ -36,6 +37,7 @@ afterEach(() => {
   sessionStorage.clear();
 });
 
+const title = () => screen.getByRole("heading", { level: 1 }).textContent;
 const field = () => screen.getByLabelText<HTMLInputElement>("Seu apelido");
 const enter = () =>
   fireEvent.click(screen.getByRole("button", { name: "Entrar" }));
@@ -246,4 +248,31 @@ it("says that the room is gone when it is closed", async () => {
 
   act(() => emit(RoomEvent.Disconnected, DisconnectReason.ROOM_DELETED));
   await screen.findByRole("heading", { name: "Esta sala não existe mais" });
+});
+
+it("enters by itself for who has just created the room", async () => {
+  // As in development, where React opens each page twice.
+  render(
+    <StrictMode>
+      <RoomPage code="abc" nickname="Ana" />
+    </StrictMode>,
+  );
+  expect(title()).toBe("Entrando na sala…");
+  expect(screen.queryByLabelText("Seu apelido")).toBeNull();
+
+  await findRoom();
+  expect(disconnect).toHaveBeenCalledTimes(
+    vi.mocked(enterRoom).mock.calls.length - 1,
+  );
+});
+
+it("falls back to the entrance when a new room cannot be entered", async () => {
+  remember("nickname", "Ana");
+  vi.mocked(enterRoom).mockResolvedValueOnce({ status: "unavailable" });
+  render(<RoomPage code="abc" nickname="Ana" />);
+
+  expect(await screen.findByText(/^Não foi possível entrar/)).toBeDefined();
+  expect(field().value).toBe("Ana");
+  enter();
+  await findRoom();
 });

@@ -63,7 +63,10 @@ export function RoomView({ room, code, onLeave }: Props) {
               ? "Só você por aqui"
               : "Ninguém está transmitindo"}
           </h1>
-          <p>Mande o link para os amigos.</p>
+          <p>
+            Mande o link para os amigos. A sala some 30 minutos depois de ficar
+            vazia.
+          </p>
           <Invite code={code} />
         </section>
       )}

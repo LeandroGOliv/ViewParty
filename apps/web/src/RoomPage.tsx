@@ -21,7 +21,7 @@ import { TextField } from "./ui/TextField.tsx";
 
 type View =
   | { name: "entrance"; refusal?: "invalid_nickname" | "unavailable" }
-  | { name: "returning" | "full" | "gone" | "left" }
+  | { name: "entering" | "returning" | "full" | "gone" | "left" }
   | { name: "lost"; stillFailing: boolean }
   | { name: "room"; room: Room };
 
@@ -33,10 +33,17 @@ type Visit = {
   room?: Room | undefined;
 };
 
-export function RoomPage({ code }: { code: string }) {
-  const [view, setView] = useState<View>(() => ({
-    name: recallSeat(code) ? "returning" : "entrance",
-  }));
+type Props = {
+  code: string;
+  /** Of who has just created the room, and so enters without being asked. */
+  nickname?: string | undefined;
+};
+
+export function RoomPage({ code, nickname }: Props) {
+  const [view, setView] = useState<View>(() => {
+    if (recallSeat(code)) return { name: "returning" };
+    return { name: nickname === undefined ? "entrance" : "entering" };
+  });
   const [busy, setBusy] = useState(false);
   const visit = useRef<Visit>({ open: false, nickname: "" });
 
@@ -46,6 +53,7 @@ export function RoomPage({ code }: { code: string }) {
     visit.current = current;
     const saved = recallSeat(code);
     if (saved) comeBack(saved);
+    else if (nickname !== undefined) enter(nickname);
     return () => {
       current.open = false;
       endVisit(current);
@@ -146,6 +154,15 @@ export function RoomPage({ code }: { code: string }) {
           refusal={view.refusal}
           onEnter={enter}
           onRefuse={(name) => setView({ name })}
+        />
+      );
+    case "entering":
+      return (
+        <Door
+          key="entering"
+          title="Entrando na sala…"
+          text="Só um instante."
+          seats={0}
         />
       );
     case "returning":
