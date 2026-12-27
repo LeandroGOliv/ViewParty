@@ -10,6 +10,8 @@ process.loadEnvFile(fileURLToPath(new URL("../.env.example", import.meta.url)));
 export default defineConfig({
   testDir: ".",
   fullyParallel: true,
+  // Each test encodes and decodes video in several browsers, without a graphics card.
+  workers: process.env.CI ? 2 : 4,
   // LiveKit tells the others about someone who is not streaming every 3 seconds only.
   expect: { timeout: 10_000 },
   forbidOnly: Boolean(process.env.CI),

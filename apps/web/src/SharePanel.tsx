@@ -1,16 +1,26 @@
 import { useEffect, useId, useRef } from "react";
+import { QualitySelect } from "./QualitySelect.tsx";
+import { QUALITIES, type Quality } from "./quality.ts";
 import styles from "./SharePanel.module.css";
 import { canCaptureSound } from "./screen-share.ts";
 import { Button } from "./ui/Button.tsx";
 
 type Props = {
   blockedReason: string | undefined;
+  quality: Quality;
+  onQuality: (quality: Quality) => void;
   onChoose: () => void;
   onClose: () => void;
 };
 
 /** What a person should know before the browser asks what to show. */
-export function SharePanel({ blockedReason, onChoose, onClose }: Props) {
+export function SharePanel({
+  blockedReason,
+  quality,
+  onQuality,
+  onChoose,
+  onClose,
+}: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
 
@@ -40,6 +50,13 @@ export function SharePanel({ blockedReason, onChoose, onClose }: Props) {
           ou o Edge no computador.
         </p>
       )}
+      <div className={styles.quality}>
+        <QualitySelect value={quality} onChange={onQuality} />
+        <p className={styles.hint}>
+          Precisa de {QUALITIES[quality].maxBitrate / 1_000_000} Mbps de envio
+          na sua internet. Se travar para os amigos, escolha uma menor.
+        </p>
+      </div>
       <div className={styles.actions}>
         <Button
           variant="primary"

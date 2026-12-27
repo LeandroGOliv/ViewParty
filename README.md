@@ -5,7 +5,7 @@ sends the link, and the others join with a nickname. There are no accounts, and 
 disappear after everyone leaves.
 
 **Status:** early development. Friends can join a room and share screens with sound;
-quality options and webcams are not built yet. See the
+webcams are not built yet. See the
 [issues](https://github.com/LeandroGOliv/ViewParty/issues) for what comes next.
 
 ## Running locally

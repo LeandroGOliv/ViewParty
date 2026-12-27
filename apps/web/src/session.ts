@@ -11,7 +11,12 @@ export async function enterRoom(
   const access = await requestAccess(code, nickname, seat);
   if (access.status !== "allowed") return access;
 
-  const room = new Room();
+  const room = new Room({
+    // Asks for the version that fits the size of each video on this screen, and stops
+    // sending the versions that nobody asked for.
+    adaptiveStream: { pixelDensity: "screen" },
+    dynacast: true,
+  });
   try {
     await room.connect(access.url, access.token);
     return { status: "entered", room };
