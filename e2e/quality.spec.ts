@@ -113,7 +113,9 @@ test("a slow connection gets the small version, and the others do not", {
   closeRelay();
 });
 
-test("a version that nobody watches is not sent", async ({ browser }) => {
+test("a version that nobody watches is not sent", { tag: "@alone" }, async ({
+  browser,
+}) => {
   test.setTimeout(60_000);
   const code = await createRoom();
   const ana = await newPerson(browser);
