@@ -16,6 +16,7 @@ import {
   screenOf,
   share,
 } from "../app.ts";
+import { keepInFront } from "./front.ts";
 import { average, watchLoad } from "./load.ts";
 
 // "rehearsal": nothing appears on the screen, and the numbers mean nothing.
@@ -23,14 +24,16 @@ import { average, watchLoad } from "./load.ts";
 const MODE = process.env.MEASURE_MODE ?? "rehearsal";
 const REHEARSAL = MODE === "rehearsal";
 const ROUNDS = Number(process.env.MEASURE_ROUNDS ?? (REHEARSAL ? 1 : 3));
-const SECONDS = Number(process.env.MEASURE_SECONDS ?? (REHEARSAL ? 3 : 25));
-// Browsers take some time to reach the bitrate that was asked.
-const SETTLE_SECONDS = REHEARSAL ? 2 : 12;
+const SECONDS = Number(process.env.MEASURE_SECONDS ?? (REHEARSAL ? 3 : 20));
+// Browsers take about 15 seconds to reach the bitrate that was asked.
+const SETTLE_SECONDS = REHEARSAL ? 2 : 30;
 const SAMPLES = REHEARSAL ? 2 : 8;
 // The first one is the scene alone.
 const CODECS = (process.env.MEASURE_CODECS ?? "none,vp8,h264,vp9,av1").split(
   ",",
 );
+// Pictures per second of the scene. 0 is without a limit.
+const LIMIT = Number(process.env.MEASURE_LIMIT ?? 0);
 const SCENE = new URL("scene.html", import.meta.url);
 
 type Result = Record<string, string | number | boolean | undefined>;
@@ -67,7 +70,7 @@ async function measure(
   compare: Page,
 ): Promise<Result> {
   if (codec === "none") {
-    await wait(SETTLE_SECONDS);
+    await wait(SETTLE_SECONDS / 3);
     const watching = await watch(scene);
     await wait(SECONDS);
     return watching();
@@ -115,9 +118,11 @@ async function measure(
     await wait(SETTLE_SECONDS);
 
     const watching = await watch(scene);
+    const captureBefore = await readVideo(streamer, "media-source");
     const sentBefore = await readVideo(streamer, "outbound-rtp");
     const receivedBefore = await readVideo(viewer, "inbound-rtp");
     const pictures = await viewer.evaluate(countPictures, SECONDS * 1000);
+    const capture = await readVideo(streamer, "media-source");
     const sent = await readVideo(streamer, "outbound-rtp");
     const received = await readVideo(viewer, "inbound-rtp");
     const load = watching();
@@ -142,6 +147,7 @@ async function measure(
       encoderName: String(sent.encoderImplementation),
       hardware: Boolean(sent.powerEfficientEncoder),
       decoderName: String(received.decoderImplementation),
+      capturedPerSecond: growth(capture, captureBefore, "frames") / SECONDS,
       sentHeight: Number(sent.frameHeight),
       sentPerSecond: growth(sent, sentBefore, "framesEncoded") / SECONDS,
       megabits: (growth(sent, sentBefore, "bytesSent") * 8) / 1e6 / SECONDS,
@@ -187,6 +193,8 @@ function launch(hidden: boolean, args: string[] = []) {
     channel: "chrome",
     headless: hidden,
     args: [
+      // Whoever is near the computer should hear nothing.
+      "--mute-audio",
       "--autoplay-policy=no-user-gesture-required",
       // What is behind the scene would stop.
       "--disable-backgrounding-occluded-windows",
@@ -200,16 +208,25 @@ function launch(hidden: boolean, args: string[] = []) {
 
 async function openScene({ hidden = REHEARSAL } = {}): Promise<Page> {
   const browser = await launch(hidden, [
-    "--start-fullscreen",
     "--disable-frame-rate-limit",
     "--disable-gpu-vsync",
   ]);
   const page = await browser.newPage(
     hidden ? { viewport: { width: 1920, height: 1080 } } : { viewport: null },
   );
-  const load = REHEARSAL ? "?steps=4" : "?threads=4";
+  const load = REHEARSAL ? "?steps=4" : `?threads=4&limit=${LIMIT}`;
   await page.goto(new URL(load, SCENE).href);
   if (hidden && !REHEARSAL) return page;
+  if (!hidden) {
+    const session = await page.context().newCDPSession(page);
+    const { windowId } = await session.send("Browser.getWindowForTarget");
+    await session.send("Browser.setWindowBounds", {
+      windowId,
+      bounds: { windowState: "fullscreen" },
+    });
+    await expect.poll(() => page.evaluate(() => innerHeight)).toBe(1080);
+    keepInFront("ViewParty scene - Google Chrome");
+  }
   await page.evaluate(() => Reflect.get(window, "play")());
   return page;
 }

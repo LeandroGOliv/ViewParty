@@ -43,6 +43,8 @@ it.each([
         resolution,
       }),
       expect.objectContaining({
+        // See docs/adr/0011-screen-codec.md.
+        videoCodec: "h264",
         degradationPreference: "maintain-framerate",
         screenShareEncoding: {
           maxBitrate,

@@ -5,7 +5,7 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <title>Scene</title>
+    <title>ViewParty scene</title>
     <style>
       html,
       body {
@@ -29,6 +29,9 @@
       const parameters = new URLSearchParams(location.search);
       const steps = Number(parameters.get("steps") ?? 160);
       const threads = Number(parameters.get("threads") ?? 0);
+
+      // Most games are played with a limit of pictures per second. 0 is without one.
+      const limit = Number(parameters.get("limit") ?? 0);
 
       const canvas = document.querySelector("#view");
       const gl = canvas.getContext("webgl2", {
@@ -141,13 +144,21 @@
         gl.drawArrays(gl.TRIANGLES, 0, 3);
       }
 
-      /** Plays without a limit of pictures per second, as a game without one. */
       window.play = () => {
         const times = [];
         const start = performance.now();
-        const next = (now) => {
-          times.push(now);
+        const pixel = new Uint8Array(4);
+        let due = start;
+        const next = () => {
+          const now = performance.now();
+          if (limit > 0) {
+            if (now < due) return requestAnimationFrame(next);
+            due = Math.max(due + 1000 / limit, now - 1000 / limit);
+          }
           draw(Math.floor(((now - start) / 1000) * PICTURES_PER_SECOND));
+          // Waits for the graphics card. Asking for a picture is not having it.
+          gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+          times.push(performance.now());
           requestAnimationFrame(next);
         };
         requestAnimationFrame(next);

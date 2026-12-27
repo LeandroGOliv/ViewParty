@@ -15,7 +15,7 @@ shares. It needs Windows or Linux with Google Chrome installed and LiveKit runni
 MEASURE_MODE=scene pnpm measure
 ```
 
-It takes about 15 minutes: three rounds of 25 measured seconds for each codec, and for the
+It takes about 15 minutes, without sound: three rounds of 20 measured seconds for each codec, and for the
 scene alone. The scene (`e2e/measure/scene.html`) uses the graphics card as much as it
 can and four threads of the processor. Every picture has its number drawn on it, so the
 measurement knows which pictures arrived and how close they are to the original.
@@ -37,11 +37,15 @@ sharpness is then the one that the browser tells, where it does.
 
 - Without `MEASURE_MODE` it is a rehearsal: nothing appears on the screen, and the numbers
   only show that the measurement works.
+- `MEASURE_LIMIT=120` limits the pictures per second of the scene, as many games do.
 - `MEASURE_CODECS=none,av1`, `MEASURE_ROUNDS=1` and `MEASURE_SECONDS=10` make it shorter.
 
 In PowerShell, set a variable before the command: `$env:MEASURE_MODE = "scene"`.
 
 The results go to `e2e/measure/results`, which is not committed, and a summary is printed.
+
+The numbers that chose the current codec are in
+[ADR 11](adr/0011-screen-codec.md).
 
 ## Looking at a normal session
 

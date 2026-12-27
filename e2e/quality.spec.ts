@@ -97,15 +97,18 @@ test("a slow connection gets the small version, and the others do not", {
         const seen = new Set<string>();
         for (let round = 0; round < 10; round++) {
           await ana.waitForTimeout(400);
+          const height = await receivedHeight(slow);
+          // In H.264, LiveKit goes from one small version to the other.
+          const isSmall = height === 180 || height === 360;
           seen.add(
-            `${await receivedHeight(fast)} and ${await receivedHeight(slow)}`,
+            `${await receivedHeight(fast)} and ${isSmall ? "small" : height}`,
           );
         }
         return [...seen];
       },
       { timeout: LARGE_TIMEOUT },
     )
-    .toEqual(["1080 and 360"]);
+    .toEqual(["1080 and small"]);
   await expectToPlay(screenOf(slow, "Ana"));
   closeRelay();
 });

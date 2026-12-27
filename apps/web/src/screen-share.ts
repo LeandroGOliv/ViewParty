@@ -21,7 +21,8 @@ const SOUND = {
   restrictOwnAudio: true,
 };
 
-const CODEC: VideoCodec = "vp8";
+// The least weight on a game among the ones that arrive fluid. See docs/adr/0011-screen-codec.md.
+const CODEC: VideoCodec = "h264";
 
 export type ShareResult = "started" | "canceled" | "denied" | "failed";
 
