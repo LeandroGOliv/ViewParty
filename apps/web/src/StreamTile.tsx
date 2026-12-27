@@ -1,5 +1,5 @@
 import type { Track } from "livekit-client";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { StreamSound } from "./StreamSound.tsx";
 import styles from "./StreamTile.module.css";
 import type { Stream } from "./use-room.ts";
@@ -16,7 +16,7 @@ export function StreamTile({ stream }: { stream: Stream }) {
       style={{ borderColor: `var(--color-person-${color})` }}
       aria-label={`${kind} de ${name}`}
     >
-      <Video track={stream.track} mirrored={isCamera && isMe} />
+      <Video track={stream.track} isOwnCamera={isCamera && isMe} />
       <figcaption className={styles.caption}>
         <b className={styles.name}>{name}</b>
         <span className={styles.kind}>{kind}</span>
@@ -38,13 +38,15 @@ export function StreamTile({ stream }: { stream: Stream }) {
 
 type VideoProps = {
   track: Track | undefined;
-  /** As people expect to see themselves. The others see it as it is. */
-  mirrored: boolean;
+  isOwnCamera: boolean;
 };
 
 /** Black until the track arrives. */
-function Video({ track, mirrored }: VideoProps) {
+function Video({ track, isOwnCamera }: VideoProps) {
   const video = useRef<HTMLVideoElement>(null);
+  const [facesAway, setFacesAway] = useState(false);
+  // As people expect to see themselves. The others see it as it is.
+  const mirrored = isOwnCamera && !facesAway;
 
   useEffect(() => {
     const element = video.current;
@@ -59,9 +61,16 @@ function Video({ track, mirrored }: VideoProps) {
     <video
       ref={video}
       className={`${styles.video} ${mirrored ? styles.mirrored : ""}`}
+      // Also happens when another camera takes the place of this one.
+      onLoadedMetadata={() => setFacesAway(isBackCamera(track))}
       autoPlay
       muted
       playsInline
     />
   );
+}
+
+/** Phones tell the side of each camera. Webcams usually do not. */
+function isBackCamera(track: Track | undefined): boolean {
+  return track?.mediaStreamTrack.getSettings().facingMode === "environment";
 }

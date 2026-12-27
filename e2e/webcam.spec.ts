@@ -140,6 +140,37 @@ test("the camera changes on air, is released, and starts off", async ({
   expect(await trackStates(ana)).toEqual([]);
 });
 
+test("only a camera that faces the person is mirrored, and only for them", async ({
+  browser,
+}) => {
+  const code = await createRoom();
+  const ana = await newPerson(browser);
+  // Makes the third fake camera look like the back camera of a phone.
+  await ana.addInitScript(() => {
+    const original = MediaStreamTrack.prototype.getSettings;
+    MediaStreamTrack.prototype.getSettings = function () {
+      const facingMode =
+        this.label === "fake_device_2" ? "environment" : "user";
+      return { ...original.call(this), facingMode };
+    };
+  });
+  await enter(ana, code, "Ana");
+  await expect(people(ana)).not.toHaveCount(0);
+  const bia = await join(browser, code, "Bia");
+  await turnOn(ana);
+
+  const own = cameraOf(ana, "Ana (você)").locator("video");
+  const received = cameraOf(bia, "Ana").locator("video");
+  await expect(own).toHaveCSS("transform", "matrix(-1, 0, 0, 1, 0, 0)");
+  await expect(received).toHaveCSS("transform", "none");
+
+  await ana
+    .getByLabel("Câmera", { exact: true })
+    .selectOption({ label: "fake_device_2" });
+  await expect(own).toHaveCSS("transform", "none");
+  await expect(received).toHaveCSS("transform", "none");
+});
+
 test("a blocked camera is explained", async ({ browser }) => {
   const ana = await newPerson(browser);
   await ana.addInitScript(() => {
