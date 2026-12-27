@@ -1,10 +1,8 @@
-import { AudioPresets, type Room } from "livekit-client";
+import { AudioPresets, type Room, VideoPreset } from "livekit-client";
+import { QUALITIES, type Quality, SMALL_VERSION } from "./quality.ts";
 
 /** Applied by the interface only. Two clicks at the same time may exceed it. */
 export const MAX_SCREENS = 2;
-
-const RESOLUTION = { width: 1920, height: 1080, frameRate: 60 };
-const MAX_BITRATE = 8_000_000;
 
 // Browsers prepare sound for voice calls by default, which ruins music and games.
 const SOUND = {
@@ -28,12 +26,16 @@ export function canCaptureSound(): boolean {
   return /\bChrom(e|ium)\//.test(navigator.userAgent);
 }
 
-export async function startScreenShare(room: Room): Promise<ShareResult> {
+export async function startScreenShare(
+  room: Room,
+  quality: Quality,
+): Promise<ShareResult> {
+  const { width, height, frameRate, maxBitrate } = QUALITIES[quality];
   try {
     await room.localParticipant.setScreenShareEnabled(
       true,
       {
-        resolution: RESOLUTION,
+        resolution: { width, height, frameRate },
         // Games and films: prefer more frames to sharper ones.
         contentHint: "motion",
         surfaceSwitching: "include",
@@ -41,12 +43,17 @@ export async function startScreenShare(room: Room): Promise<ShareResult> {
         systemAudio: "include",
       },
       {
-        screenShareEncoding: {
-          maxBitrate: MAX_BITRATE,
-          maxFramerate: RESOLUTION.frameRate,
-        },
+        screenShareEncoding: { maxBitrate, maxFramerate: frameRate },
         degradationPreference: "maintain-framerate",
-        simulcast: false,
+        simulcast: true,
+        screenShareSimulcastLayers: [
+          new VideoPreset(
+            SMALL_VERSION.width,
+            SMALL_VERSION.height,
+            SMALL_VERSION.maxBitrate,
+            SMALL_VERSION.frameRate,
+          ),
+        ],
         audioPreset: AudioPresets.musicHighQualityStereo,
         forceStereo: true,
         // It saves data by cutting the quiet parts, which music has.

@@ -26,27 +26,38 @@ function setup(start: () => Promise<unknown>, permission?: string) {
   return { room: room as unknown as Room, setScreenShareEnabled };
 }
 
-it("captures movement at 1080p and 60 frames per second", async () => {
-  const { room, setScreenShareEnabled } = setup(async () => {});
+it.each([
+  ["1080p60", { width: 1920, height: 1080, frameRate: 60 }, 8_000_000],
+  ["1080p30", { width: 1920, height: 1080, frameRate: 30 }, 5_000_000],
+  ["720p30", { width: 1280, height: 720, frameRate: 30 }, 2_000_000],
+] as const)(
+  "captures movement at %s",
+  async (quality, resolution, maxBitrate) => {
+    const { room, setScreenShareEnabled } = setup(async () => {});
 
-  expect(await startScreenShare(room)).toBe("started");
-  expect(setScreenShareEnabled).toHaveBeenCalledExactlyOnceWith(
-    true,
-    expect.objectContaining({
-      contentHint: "motion",
-      resolution: { width: 1920, height: 1080, frameRate: 60 },
-    }),
-    expect.objectContaining({
-      degradationPreference: "maintain-framerate",
-      screenShareEncoding: { maxBitrate: 8_000_000, maxFramerate: 60 },
-    }),
-  );
-});
+    expect(await startScreenShare(room, quality)).toBe("started");
+    expect(setScreenShareEnabled).toHaveBeenCalledExactlyOnceWith(
+      true,
+      expect.objectContaining({
+        contentHint: "motion",
+        resolution,
+      }),
+      expect.objectContaining({
+        degradationPreference: "maintain-framerate",
+        screenShareEncoding: { maxBitrate, maxFramerate: resolution.frameRate },
+        simulcast: true,
+        screenShareSimulcastLayers: [
+          expect.objectContaining({ width: 640, height: 360 }),
+        ],
+      }),
+    );
+  },
+);
 
 it("captures the sound as music, not as voice", async () => {
   const { room, setScreenShareEnabled } = setup(async () => {});
 
-  await startScreenShare(room);
+  await startScreenShare(room, "1080p60");
 
   expect(setScreenShareEnabled).toHaveBeenCalledExactlyOnceWith(
     true,
@@ -97,7 +108,7 @@ it.each([
   async (name, message, permission, result) => {
     const { room } = setup(refuse(name, message), permission);
 
-    expect(await startScreenShare(room)).toBe(result);
+    expect(await startScreenShare(room, "1080p60")).toBe(result);
   },
 );
 

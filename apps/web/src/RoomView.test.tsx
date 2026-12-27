@@ -9,6 +9,7 @@ import {
 import { RoomEvent, Track } from "livekit-client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createFakeRoom, createFakeTrack } from "./fake-room.ts";
+import { changeQuality } from "./quality.ts";
 import { RoomView } from "./RoomView.tsx";
 import {
   canCaptureSound,
@@ -17,6 +18,10 @@ import {
   stopScreenShare,
 } from "./screen-share.ts";
 
+vi.mock("./quality.ts", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./quality.ts")>()),
+  changeQuality: vi.fn(async () => {}),
+}));
 vi.mock("./screen-share.ts", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./screen-share.ts")>()),
   canCaptureSound: vi.fn(),
@@ -37,7 +42,10 @@ beforeEach(() => {
   vi.mocked(stopScreenShare).mockReset();
 });
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  localStorage.clear();
+});
 
 const people = () =>
   within(screen.getByRole("list", { name: "Participantes" }))
@@ -169,7 +177,7 @@ it("starts and stops the person's own screen, with a preview", async () => {
   const { emit, publish, room } = setup();
 
   await choose();
-  expect(startScreenShare).toHaveBeenCalledExactlyOnceWith(room);
+  expect(startScreenShare).toHaveBeenCalledExactlyOnceWith(room, "1080p60");
 
   act(() => {
     publish("me", Track.Source.ScreenShare);
@@ -384,4 +392,29 @@ it("offers to turn the sound on when the browser blocks it", () => {
     room.emit(RoomEvent.AudioPlaybackStatusChanged);
   });
   expect(button()).toBeNull();
+});
+
+it("remembers the quality, and changes it while sharing", async () => {
+  const { emit, publish, room } = setup();
+  const quality = () => screen.getByLabelText<HTMLSelectElement>("Qualidade");
+  fireEvent.click(shareButton() as HTMLElement);
+  expect(quality().value).toBe("1080p60");
+  fireEvent.change(quality(), { target: { value: "1080p30" } });
+  fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+  expect(changeQuality).not.toHaveBeenCalled();
+
+  await choose();
+  expect(startScreenShare).toHaveBeenCalledExactlyOnceWith(room, "1080p30");
+
+  act(() => {
+    publish("me", Track.Source.ScreenShare);
+    emit(RoomEvent.LocalTrackPublished);
+  });
+  expect(quality().value).toBe("1080p30");
+  fireEvent.change(quality(), { target: { value: "720p30" } });
+  expect(changeQuality).toHaveBeenCalledExactlyOnceWith(room, "720p30");
+
+  cleanup();
+  render(<RoomView room={room} code="abc" onLeave={() => {}} />);
+  expect(quality().value).toBe("720p30");
 });
