@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>ViewParty: protótipos</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700&family=Instrument+Sans:wght@400;600&family=League+Gothic&family=Martian+Mono:wdth,wght@75..112.5,400..700&family=Nunito+Sans:opsz,wght@6..12,400..800&display=swap" />
+<link rel="stylesheet" href="style.css" />
+</head>
+<body>
+<div class="bar" id="bar">
+  <label>Cores <select id="colors">
+    <optgroup label="Guardadas"><option value="noite">Noite e laranja</option><option value="ameixa">Ameixa e menta</option></optgroup>
+    <optgroup label="Temas de IDE"><option value="dracula">Dracula</option><option value="omni">Omni</option><option value="owl">Night Owl</option><option value="gruvbox">Gruvbox</option><option value="onedark">One Dark</option></optgroup>
+    <optgroup label="Mais escuras"><option value="vesper">Quase preto e pêssego (Vesper)</option><option value="preto">Preto total e verde de terminal</option></optgroup>
+  </select></label>
+  <label>Tela <select id="view">
+    <optgroup label="Início"><option value="home">Início</option><option value="wrong">Senha incorreta</option><option value="created">Sala criada</option></optgroup>
+    <optgroup label="Entrada"><option value="join">Entrar com apelido</option><option value="full">Sala cheia</option><option value="gone">Sala não existe mais</option></optgroup>
+    <optgroup label="Sala"><option value="empty">Vazia</option><option value="one">Uma tela</option><option value="two">Duas telas</option><option value="cams">Só webcams</option><option value="six">6 pessoas</option></optgroup>
+  </select></label>
+  <button id="phone" type="button" aria-pressed="false">Ver no celular</button>
+</div>
+<div id="app"></div>
+<script src="app.js"></script>
+</body>
+</html>
