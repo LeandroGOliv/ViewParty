@@ -50,6 +50,8 @@ export default defineConfig({
             "media.autoplay.default": 0,
             "media.navigator.permission.disabled": true,
             "media.navigator.streams.fake": true,
+            // The LiveKit of the tests is on 127.0.0.1, which Firefox leaves out on Linux.
+            "media.peerconnection.ice.loopback": true,
             // Chromium is silent in tests, but Firefox plays on the speakers.
             "media.volume_scale": "0.0",
           },
