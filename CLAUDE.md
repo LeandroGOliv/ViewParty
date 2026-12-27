@@ -8,7 +8,7 @@ opened by link.
 Run from the root:
 
 - `pnpm install`: install dependencies
-- `pnpm dev`: start the web app and the server
+- `pnpm dev`: start the web app and the server. Needs a `.env`: copy `.env.example`
 - `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm build`: all must pass before a PR
 - `pnpm livekit`: start LiveKit in Docker (`pnpm livekit:stop` to stop)
 - `pnpm test:integration`, `pnpm test:e2e`: need LiveKit running; CI requires them too
@@ -18,14 +18,16 @@ Run from the root:
 
 ## Architecture
 
-- `apps/server`: Node and Hono. `src/app.ts` has the routes and exports `AppType`;
-  `src/index.ts` only opens the port.
+- `apps/server`: Node and Hono. `src/app.ts` has the routes, receives what it depends on
+  and exports `AppType`; `src/index.ts` reads the environment and opens the port.
 - `apps/web`: React and Vite, single page. It imports only types from the server and
   calls it through the client in `src/api.ts`.
 - `src/app.ts` and what it imports are type-checked by the web app too, so they must
   not depend on Node's global types. `apps/web/tsconfig.browser.json` enforces this.
-- `apps/server/src/livekit.ts`: the only code that administers LiveKit. No route uses it
-  yet, because giving tokens needs the join flow.
+- `apps/server/src/livekit.ts`: the only code that administers LiveKit. No route
+  gives tokens yet, because that needs the join flow.
+- `apps/web/src/Door.tsx`: layout of the screens before and after the room.
+- `apps/web/src/storage.ts`: the only code that reads and writes the browser's storage.
 - `apps/web/src/ui`: design tokens and basic components. Use the tokens of `tokens.css`
   instead of fixed colors, sizes and fonts.
 - `apps/web/video-test.html` and `apps/web/ui-test.html`: technical pages for `e2e`, not

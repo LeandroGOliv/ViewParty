@@ -1,0 +1,48 @@
+import { expect, test } from "@playwright/test";
+
+const PASSWORD = process.env.GROUP_PASSWORD ?? "";
+
+test("a room is created, its link is copied and the password is remembered", async ({
+  context,
+  page,
+}) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.goto("/");
+
+  await page.getByLabel("Senha do grupo").fill(PASSWORD);
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "Sala criada",
+  );
+
+  await page.getByRole("button", { name: "Copiar link" }).click();
+  await expect(page.getByText("Link copiado.")).toBeVisible();
+  const link = await page.evaluate(() => navigator.clipboard.readText());
+  expect(link).toMatch(/^http:\/\/localhost:5174\/s\/[\w-]{22}$/);
+
+  await page.goto("/");
+  await expect(page.getByLabel("Senha do grupo")).toBeHidden();
+  await page.getByRole("button", { name: "Criar sala" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "Sala criada",
+  );
+});
+
+test("a wrong password is refused", async ({ page }) => {
+  await page.goto("/");
+
+  await page.getByLabel("Senha do grupo").fill("errada");
+  await page.getByRole("button", { name: "Criar sala" }).click();
+
+  await expect(page.getByText(/^Senha incorreta/)).toBeVisible();
+});
+
+test("the first screen fits a small phone", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto("/");
+
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - window.innerWidth,
+  );
+  expect(overflow).toBeLessThanOrEqual(0);
+});

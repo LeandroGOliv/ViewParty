@@ -1,8 +1,12 @@
 const DEFAULT_PORT = 3000;
+const DEFAULT_MAX_PARTICIPANTS = 6;
+const DEFAULT_ROOM_EXPIRY_SECONDS = 30 * 60;
 
 type Env = Record<string, string | undefined>;
 
 export type LiveKitConfig = { url: string; apiKey: string; apiSecret: string };
+
+export type RoomLimits = { maxParticipants: number; expirySeconds: number };
 
 export function readPort(env: Env): number {
   if (!env.PORT) return DEFAULT_PORT;
@@ -24,6 +28,35 @@ export function readLiveKitConfig(env: Env): LiveKitConfig {
     apiKey: readRequired(env, "LIVEKIT_API_KEY"),
     apiSecret: readRequired(env, "LIVEKIT_API_SECRET"),
   };
+}
+
+export function readGroupPassword(env: Env): string {
+  return readRequired(env, "GROUP_PASSWORD");
+}
+
+export function readRoomLimits(env: Env): RoomLimits {
+  return {
+    maxParticipants: readPositive(
+      env,
+      "ROOM_MAX_PARTICIPANTS",
+      DEFAULT_MAX_PARTICIPANTS,
+    ),
+    expirySeconds: readPositive(
+      env,
+      "ROOM_EXPIRY_SECONDS",
+      DEFAULT_ROOM_EXPIRY_SECONDS,
+    ),
+  };
+}
+
+function readPositive(env: Env, name: string, fallback: number): number {
+  if (!env[name]) return fallback;
+
+  const value = Number(env[name]);
+  if (!Number.isInteger(value) || value < 1) {
+    throw new Error(`${name} must be a positive integer, got "${env[name]}"`);
+  }
+  return value;
 }
 
 function readRequired(env: Env, name: string): string {

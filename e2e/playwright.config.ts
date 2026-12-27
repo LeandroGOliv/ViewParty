@@ -1,6 +1,11 @@
+import { fileURLToPath } from "node:url";
 import { defineConfig, devices } from "@playwright/test";
 
+// Their own ports, so that the tests never use something else already running.
 const PORT = 5174;
+const SERVER_PORT = 3001;
+
+process.loadEnvFile(fileURLToPath(new URL("../.env.example", import.meta.url)));
 
 export default defineConfig({
   testDir: ".",
@@ -26,10 +31,19 @@ export default defineConfig({
       },
     },
   ],
-  webServer: {
-    // Its own port, so that it never tests something else already running.
-    command: `pnpm --filter @viewparty/web dev --port ${PORT} --strictPort`,
-    url: `http://localhost:${PORT}/video-test.html`,
-    reuseExistingServer: false,
-  },
+  webServer: [
+    {
+      command: "node ../apps/server/src/index.ts",
+      env: { PORT: String(SERVER_PORT) },
+      url: `http://localhost:${SERVER_PORT}/api/health`,
+      reuseExistingServer: false,
+    },
+    {
+      command: `pnpm --filter @viewparty/web dev --port ${PORT} --strictPort`,
+      // Vite sends /api to this port.
+      env: { PORT: String(SERVER_PORT) },
+      url: `http://localhost:${PORT}`,
+      reuseExistingServer: false,
+    },
+  ],
 });
