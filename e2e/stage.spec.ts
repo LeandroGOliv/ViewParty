@@ -24,7 +24,7 @@ const receivedHeight = (stream: Locator) =>
     .evaluate((element: HTMLVideoElement) => element.videoHeight);
 
 test("each person has their own stage, with the best version", {
-  tag: "@network",
+  tag: "@alone",
 }, async ({ browser }) => {
   test.setTimeout(120_000);
   const code = await createRoom();
@@ -109,7 +109,9 @@ const SIZES = {
   phone: { width: 390, height: 844 },
 };
 
-test("the layout works from one to six people", async ({ browser }) => {
+test("the layout works from one to six people", { tag: "@alone" }, async ({
+  browser,
+}) => {
   test.setTimeout(180_000);
   const code = await createRoom();
   const pages: Page[] = [];

@@ -7,7 +7,7 @@ const SERVER_PORT = 3001;
 
 process.loadEnvFile(fileURLToPath(new URL("../.env.example", import.meta.url)));
 
-const MEASURES_NETWORK = /@network/;
+const RUNS_ALONE = /@alone/;
 // What each person of the group needs, whatever their browser is.
 const ANY_ENGINE = /@engines/;
 
@@ -39,7 +39,7 @@ export default defineConfig({
     actionTimeout: 15_000,
   },
   projects: [
-    { name: "chromium", grepInvert: MEASURES_NETWORK, use: chromium },
+    { name: "chromium", grepInvert: RUNS_ALONE, use: chromium },
     {
       name: "firefox",
       grep: ANY_ENGINE,
@@ -64,9 +64,10 @@ export default defineConfig({
       use: devices["iPhone 15"],
     },
     {
-      // After the others and one at a time: browsers underestimate the network on a busy computer.
-      name: "network",
-      grep: MEASURES_NETWORK,
+      // After the others and one at a time. Many videos at once leave none for the other
+      // tests, and browsers underestimate the network on a busy computer.
+      name: "alone",
+      grep: RUNS_ALONE,
       dependencies: ["chromium", "firefox", "webkit"],
       workers: 1,
       use: chromium,
