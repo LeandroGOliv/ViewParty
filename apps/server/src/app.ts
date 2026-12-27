@@ -3,12 +3,15 @@ import { bodyLimit } from "hono/body-limit";
 import { timingSafeEqual } from "hono/utils/buffer";
 import { validator } from "hono/validator";
 import { createAttemptLimit } from "./attempt-limit.ts";
+import { createIdentity } from "./identity.ts";
 import { readNickname } from "./nickname.ts";
 import { createRoomCode } from "./room-code.ts";
 
 const MAX_BODY_BYTES = 10_000;
 const MAX_WRONG_PASSWORDS = 10;
 const BLOCK_MS = 15 * 60_000;
+// The secret that a browser tab creates for itself, with at least 128 random bits.
+const SEAT = /^[\w-]{22,64}$/;
 
 export type Rooms = {
   createRoom(code: string): Promise<void>;
@@ -94,25 +97,34 @@ export function createApp({
     })
     .post(
       "/api/rooms/:code/participants",
-      validator("json", (body: { nickname?: unknown } | null, c) => {
-        const nickname = readNickname(body?.nickname);
-        return nickname === null
-          ? c.json({ error: "invalid_nickname" as const }, 400)
-          : { nickname };
-      }),
+      validator(
+        "json",
+        (body: { nickname?: unknown; seat?: unknown } | null, c) => {
+          const nickname = readNickname(body?.nickname);
+          if (nickname === null) {
+            return c.json({ error: "invalid_nickname" as const }, 400);
+          }
+          const seat = body?.seat;
+          if (typeof seat !== "string" || !SEAT.test(seat)) {
+            return c.json({ error: "invalid_request" as const }, 400);
+          }
+          return { nickname, seat };
+        },
+      ),
       async (c) => {
         const code = c.req.param("code");
-        const { nickname } = c.req.valid("json");
+        const { nickname, seat } = c.req.valid("json");
         try {
           const room = await rooms.getRoom(code);
           if (!room) return c.json({ error: "room_not_found" as const }, 404);
 
+          const identity = await createIdentity(code, seat);
+          const isBack = room.identities.includes(identity);
           // Only to explain it early: LiveKit is what enforces the limit.
-          if (room.identities.length >= room.maxParticipants) {
+          if (!isBack && room.identities.length >= room.maxParticipants) {
             return c.json({ error: "room_full" as const }, 409);
           }
 
-          const identity = crypto.randomUUID();
           return c.json(
             await rooms.createAccess(code, { identity, nickname }),
             200,

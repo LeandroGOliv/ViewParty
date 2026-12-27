@@ -13,7 +13,7 @@ test("a new room opens directly, and the next one asks for nothing", async ({
   await page.getByLabel("Senha do grupo").fill(PASSWORD);
   await page.keyboard.press("Enter");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    "Você está na sala",
+    "Só você por aqui",
   );
 
   await page.getByRole("button", { name: "Copiar link" }).click();
@@ -26,7 +26,7 @@ test("a new room opens directly, and the next one asks for nothing", async ({
   await expect(page.getByLabel("Senha do grupo")).toBeHidden();
   await page.getByRole("button", { name: "Criar sala" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    "Você está na sala",
+    "Só você por aqui",
   );
 });
 

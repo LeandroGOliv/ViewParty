@@ -100,13 +100,15 @@ it("gets access to a room", async () => {
     Response.json({ url: "ws://livekit", token: "token" }),
   );
 
-  expect(await requestAccess("abc", "Ana")).toEqual({
+  expect(await requestAccess("abc", "Ana", "seat")).toEqual({
     status: "allowed",
     url: "ws://livekit",
     token: "token",
   });
   expect(stub.mock.calls[0]?.[0]).toBe("/api/rooms/abc/participants");
-  expect(stub.mock.calls[0]?.[1]?.body).toBe('{"nickname":"Ana"}');
+  expect(stub.mock.calls[0]?.[1]?.body).toBe(
+    '{"nickname":"Ana","seat":"seat"}',
+  );
 });
 
 it.each([
@@ -117,7 +119,9 @@ it.each([
 ])("understands the refusal %i", async (status, meaning) => {
   stubFetch(async () => Response.json({ error: "x" }, { status }));
 
-  expect(await requestAccess("abc", "Ana")).toEqual({ status: meaning });
+  expect(await requestAccess("abc", "Ana", "seat")).toEqual({
+    status: meaning,
+  });
 });
 
 it("understands that a room is gone or cannot be checked", async () => {

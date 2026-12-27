@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { createRoom, enter, newPerson } from "./app.ts";
+import { createRoom, enter, newPerson, people } from "./app.ts";
 
 const title = (page: Page) => page.getByRole("heading", { level: 1 });
 
@@ -13,7 +13,7 @@ test("a new room is entered by its link, without asking for devices", async ({
     .getByLabel("Senha do grupo")
     .fill(process.env.GROUP_PASSWORD ?? "");
   await page.getByRole("button", { name: "Criar sala" }).click();
-  await expect(title(page)).toHaveText("Você está na sala");
+  await expect(people(page)).not.toHaveCount(0);
 
   const friend = await newPerson(browser);
   await friend.addInitScript(() => {
@@ -28,18 +28,19 @@ test("a new room is entered by its link, without asking for devices", async ({
   });
   // The same nickname does not get in the way.
   await enter(friend, new URL(page.url()).pathname.slice(3), "Ana");
-  await expect(title(friend)).toHaveText("Você está na sala");
+  await expect(people(friend)).not.toHaveCount(0);
   expect(await friend.evaluate(() => Reflect.get(window, "asked"))).toEqual([]);
-  await expect(title(page)).toHaveText("Você está na sala");
+  await expect(people(page)).not.toHaveCount(0);
 
-  await friend.goto(page.url());
+  await friend.getByRole("button", { name: "Sair" }).click();
+  await friend.goto(`/s/${await createRoom()}`);
   await expect(friend.getByLabel("Seu apelido")).toHaveValue("Ana");
 });
 
 test("a full room says so", async ({ browser, page }) => {
   const code = await createRoom({ maxParticipants: 1 });
   await enter(page, code, "Ana");
-  await expect(title(page)).toHaveText("Você está na sala");
+  await expect(people(page)).not.toHaveCount(0);
 
   const late = await newPerson(browser);
   await late.goto(`/s/${code}`);
@@ -48,8 +49,8 @@ test("a full room says so", async ({ browser, page }) => {
 
 test("only one person takes the last seat", async ({ browser }) => {
   const code = await createRoom({ maxParticipants: 1 });
-  const people = await Promise.all([newPerson(browser), newPerson(browser)]);
-  for (const person of people) {
+  const rivals = await Promise.all([newPerson(browser), newPerson(browser)]);
+  for (const person of rivals) {
     await person.goto(`/s/${code}`);
     await person.getByLabel("Seu apelido").fill("Ana");
   }
@@ -60,26 +61,26 @@ test("only one person takes the last seat", async ({ browser }) => {
   const bothAllowed = new Promise<void>((resolve) => {
     release = resolve;
   });
-  for (const person of people) {
+  for (const person of rivals) {
     await person.route("**/participants", async (route) => {
       const response = await route.fetch();
       expect(response.status()).toBe(200);
-      if (++waiting === people.length) release();
+      if (++waiting === rivals.length) release();
       await bothAllowed;
       await route.fulfill({ response });
     });
   }
   await Promise.all(
-    people.map((person) =>
+    rivals.map((person) =>
       person.getByRole("button", { name: "Entrar" }).click(),
     ),
   );
 
   await expect
     .poll(async () =>
-      (await Promise.all(people.map((p) => title(p).textContent()))).sort(),
+      (await Promise.all(rivals.map((p) => title(p).textContent()))).sort(),
     )
-    .toEqual(["Sala cheia", "Você está na sala"]);
+    .toEqual(["Sala cheia", "Só você por aqui"]);
 });
 
 test("a link that does not exist offers another room", async ({ page }) => {

@@ -1,20 +1,27 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import type { Room } from "livekit-client";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
+import { DisconnectReason, type Room, RoomEvent } from "livekit-client";
 import { StrictMode } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { checkRoom } from "./api.ts";
+import { createFakeRoom } from "./fake-room.ts";
 import { RoomPage } from "./RoomPage.tsx";
+import { recallSeat, rememberSeat } from "./seat.ts";
 import { enterRoom } from "./session.ts";
 import { recall, remember } from "./storage.ts";
 
 vi.mock("./api.ts", () => ({ checkRoom: vi.fn() }));
 vi.mock("./session.ts", () => ({ enterRoom: vi.fn() }));
 
-const disconnect = vi.fn(async () => {});
-const room = { disconnect } as unknown as Room;
+let { room, disconnect, emit } = createFakeRoom();
 
 beforeEach(() => {
-  disconnect.mockClear();
+  ({ room, disconnect, emit } = createFakeRoom());
   vi.mocked(enterRoom).mockReset();
   vi.mocked(enterRoom).mockResolvedValue({ status: "entered", room });
   vi.mocked(checkRoom).mockResolvedValue({
@@ -27,12 +34,15 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   localStorage.clear();
+  sessionStorage.clear();
 });
 
 const title = () => screen.getByRole("heading", { level: 1 }).textContent;
 const field = () => screen.getByLabelText<HTMLInputElement>("Seu apelido");
 const enter = () =>
   fireEvent.click(screen.getByRole("button", { name: "Entrar" }));
+
+const findRoom = () => screen.findByRole("list", { name: "Participantes" });
 
 function typeAndEnter(nickname: string) {
   fireEvent.change(field(), { target: { value: nickname } });
@@ -43,8 +53,12 @@ it("enters with a nickname and remembers it", async () => {
   render(<RoomPage code="abc" />);
   typeAndEnter("  Ana ");
 
-  await screen.findByRole("heading", { name: "Você está na sala" });
-  expect(enterRoom).toHaveBeenCalledExactlyOnceWith("abc", "Ana");
+  await findRoom();
+  expect(enterRoom).toHaveBeenCalledExactlyOnceWith(
+    "abc",
+    "Ana",
+    expect.any(String),
+  );
   expect(recall("nickname")).toBe("Ana");
   expect(screen.getByText(`${location.origin}/s/abc`)).toBeDefined();
 });
@@ -55,7 +69,9 @@ it("fills in the last nickname", async () => {
 
   expect(field().value).toBe("Bia");
   enter();
-  await vi.waitFor(() => expect(enterRoom).toHaveBeenCalledWith("abc", "Bia"));
+  await vi.waitFor(() =>
+    expect(enterRoom).toHaveBeenCalledWith("abc", "Bia", expect.any(String)),
+  );
 });
 
 it.each([
@@ -114,7 +130,7 @@ it("keeps the form when the connection fails", async () => {
   expect(await screen.findByText(/^Não foi possível entrar/)).toBeDefined();
   expect(field().value).toBe("Ana");
   enter();
-  await screen.findByRole("heading", { name: "Você está na sala" });
+  await findRoom();
 });
 
 it("shows the nickname refused by the server", async () => {
@@ -130,7 +146,7 @@ it("shows the nickname refused by the server", async () => {
 it("leaves the room when the page changes", async () => {
   const { unmount } = render(<RoomPage code="abc" />);
   typeAndEnter("Ana");
-  await screen.findByRole("heading", { name: "Você está na sala" });
+  await findRoom();
 
   unmount();
   expect(disconnect).toHaveBeenCalledOnce();
@@ -145,10 +161,93 @@ it("leaves the room when the page changes before the connection ends", async () 
   );
   const { unmount } = render(<RoomPage code="abc" />);
   typeAndEnter("Ana");
+  await vi.waitFor(() => expect(enterRoom).toHaveBeenCalled());
   unmount();
 
   finish({ status: "entered", room });
   await vi.waitFor(() => expect(disconnect).toHaveBeenCalledOnce());
+});
+
+it("comes back after a reload, with the same nickname and seat", async () => {
+  const { unmount } = render(<RoomPage code="abc" />);
+  typeAndEnter("Ana");
+  await findRoom();
+  unmount();
+
+  render(<RoomPage code="abc" />);
+  expect(screen.queryByLabelText("Seu apelido")).toBeNull();
+  await findRoom();
+
+  const [first, second] = vi.mocked(enterRoom).mock.calls;
+  expect(second).toEqual(first);
+});
+
+it("does not come back to another room by itself", () => {
+  rememberSeat({ code: "other", seat: "secret", nickname: "Ana" });
+  render(<RoomPage code="abc" />);
+
+  expect(field()).toBeDefined();
+  expect(enterRoom).not.toHaveBeenCalled();
+});
+
+it("asks for a nickname in a copy of the tab", async () => {
+  rememberSeat({ code: "abc", seat: "secret", nickname: "Ana" });
+  vi.stubGlobal("navigator", {
+    locks: { request: () => Promise.reject(new Error("in use")) },
+  });
+  render(<RoomPage code="abc" />);
+
+  await screen.findByLabelText("Seu apelido");
+  vi.unstubAllGlobals();
+  typeAndEnter("Bia");
+
+  await findRoom();
+  expect(enterRoom).toHaveBeenCalledOnce();
+  expect(vi.mocked(enterRoom).mock.calls[0]?.[2]).not.toBe("secret");
+});
+
+it("leaves, and may enter again without typing", async () => {
+  render(<RoomPage code="abc" />);
+  typeAndEnter("Ana");
+  await findRoom();
+  fireEvent.click(screen.getByRole("button", { name: "Sair" }));
+
+  await screen.findByRole("heading", { name: "Você saiu da sala" });
+  expect(disconnect).toHaveBeenCalledOnce();
+  // Reloading now must not bring the person back.
+  expect(recallSeat("abc")).toBeNull();
+
+  fireEvent.click(screen.getByRole("button", { name: "Entrar de novo" }));
+  await findRoom();
+  expect(vi.mocked(enterRoom).mock.lastCall?.[1]).toBe("Ana");
+});
+
+it("offers to try again when the connection is lost for good", async () => {
+  render(<RoomPage code="abc" />);
+  typeAndEnter("Ana");
+  await findRoom();
+
+  act(() => emit(RoomEvent.Disconnected, DisconnectReason.SIGNAL_CLOSE));
+  await screen.findByRole("heading", { name: "A conexão caiu" });
+
+  vi.mocked(enterRoom).mockResolvedValueOnce({ status: "unavailable" });
+  fireEvent.click(screen.getByRole("button", { name: "Tentar de novo" }));
+  await screen.findByText(/^Ainda não deu certo/);
+
+  fireEvent.click(screen.getByRole("button", { name: "Tentar de novo" }));
+  await findRoom();
+  const calls = vi.mocked(enterRoom).mock.calls;
+  expect(calls).toHaveLength(3);
+  expect(calls[2]).toEqual(calls[0]);
+});
+
+it("says that the room is gone when it is closed", async () => {
+  render(<RoomPage code="abc" />);
+  typeAndEnter("Ana");
+  await findRoom();
+
+  act(() => emit(RoomEvent.Disconnected, DisconnectReason.ROOM_DELETED));
+  await screen.findByRole("heading", { name: "Esta sala não existe mais" });
 });
 
 it("enters by itself for who has just created the room", async () => {
@@ -161,7 +260,7 @@ it("enters by itself for who has just created the room", async () => {
   expect(title()).toBe("Entrando na sala…");
   expect(screen.queryByLabelText("Seu apelido")).toBeNull();
 
-  await screen.findByRole("heading", { name: "Você está na sala" });
+  await findRoom();
   expect(disconnect).toHaveBeenCalledTimes(
     vi.mocked(enterRoom).mock.calls.length - 1,
   );
@@ -175,5 +274,5 @@ it("falls back to the entrance when a new room cannot be entered", async () => {
   expect(await screen.findByText(/^Não foi possível entrar/)).toBeDefined();
   expect(field().value).toBe("Ana");
   enter();
-  await screen.findByRole("heading", { name: "Você está na sala" });
+  await findRoom();
 });

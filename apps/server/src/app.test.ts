@@ -2,6 +2,8 @@ import { afterEach, expect, it, vi } from "vitest";
 import { createApp, type Rooms } from "./app.ts";
 
 const PASSWORD = "senha-do-grupo";
+const SEAT = "a".repeat(22);
+const OTHER_SEAT = "b".repeat(22);
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -30,11 +32,11 @@ function setup() {
     createRoom,
     getRoom,
     createAccess,
-    join: (nickname: unknown) =>
-      app.request("/api/rooms/abc/participants", {
+    join: (nickname: unknown, seat: unknown = SEAT, code = "abc") =>
+      app.request(`/api/rooms/${code}/participants`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ nickname }),
+        body: JSON.stringify({ nickname, seat }),
       }),
     wait: (minutes: number) => {
       time += minutes * 60_000;
@@ -199,23 +201,58 @@ it("tells how full a room is", async () => {
   expect(await full.json()).toEqual({ participants: 1, full: true });
 });
 
-it("gives access to one room, with a new identity each time", async () => {
+it("gives access to one room", async () => {
   const { createAccess, join } = setup();
 
   const response = await join("  Ana   Lu ");
-  await join("Ana Lu");
 
   expect(response.status).toBe(200);
   expect(await response.json()).toEqual({
     url: "ws://livekit",
     token: "token",
   });
-  const [first, second] = createAccess.mock.calls;
-  expect(first?.[0]).toBe("abc");
-  expect(first?.[1].nickname).toBe("Ana Lu");
-  expect(second?.[1].nickname).toBe("Ana Lu");
-  expect(second?.[1].identity).not.toBe(first?.[1].identity);
+  expect(createAccess).toHaveBeenCalledExactlyOnceWith("abc", {
+    identity: expect.any(String),
+    nickname: "Ana Lu",
+  });
 });
+
+it("gives the same identity only to the same seat of the same room", async () => {
+  const { createAccess, join } = setup();
+
+  await join("Ana");
+  await join("Ana");
+  await join("Ana", OTHER_SEAT);
+  await join("Ana", SEAT, "other-room");
+
+  const [first, again, otherSeat, otherRoom] = createAccess.mock.calls.map(
+    ([, { identity }]) => identity,
+  );
+  expect(again).toBe(first);
+  expect(new Set([first, otherSeat, otherRoom]).size).toBe(3);
+  // Everyone in the room sees the identity, and could take the seat with its secret.
+  expect(first).not.toContain(SEAT);
+});
+
+it("lets who is already in a full room come back", async () => {
+  const { createAccess, getRoom, join } = setup();
+  await join("Ana");
+  const identity = createAccess.mock.calls[0]?.[1].identity ?? "";
+  getRoom.mockResolvedValue({ identities: [identity], maxParticipants: 1 });
+
+  expect((await join("Ana")).status).toBe(200);
+  expect((await join("Bia", OTHER_SEAT)).status).toBe(409);
+});
+
+it.each([[null], [1], [""], ["short"], ["x".repeat(200)]])(
+  "refuses the seat %j",
+  async (seat) => {
+    const response = await setup().join("Ana", seat);
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ error: "invalid_request" });
+  },
+);
 
 it.each([[undefined], [1], [""], ["   "], ["\u200b"], ["x".repeat(25)]])(
   "refuses the nickname %j",

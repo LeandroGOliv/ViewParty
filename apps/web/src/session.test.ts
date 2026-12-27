@@ -26,10 +26,10 @@ afterEach(() => {
 });
 
 it("connects with the access that the server gave", async () => {
-  const result = await enterRoom("abc", "Ana");
+  const result = await enterRoom("abc", "Ana", "seat");
 
   expect(result.status).toBe("entered");
-  expect(requestAccess).toHaveBeenCalledWith("abc", "Ana");
+  expect(requestAccess).toHaveBeenCalledWith("abc", "Ana", "seat");
   expect(connect).toHaveBeenCalledWith("ws://livekit", "token");
 });
 
@@ -38,7 +38,7 @@ it.each(["full", "gone", "invalid_nickname", "unavailable"] as const)(
   async (status) => {
     vi.mocked(requestAccess).mockResolvedValue({ status });
 
-    expect(await enterRoom("abc", "Ana")).toEqual({ status });
+    expect(await enterRoom("abc", "Ana", "seat")).toEqual({ status });
     expect(connect).not.toHaveBeenCalled();
   },
 );
@@ -53,5 +53,5 @@ it.each([
   connect.mockRejectedValue(new Error("could not establish connection"));
   vi.mocked(checkRoom).mockResolvedValue(room);
 
-  expect(await enterRoom("abc", "Ana")).toEqual({ status });
+  expect(await enterRoom("abc", "Ana", "seat")).toEqual({ status });
 });

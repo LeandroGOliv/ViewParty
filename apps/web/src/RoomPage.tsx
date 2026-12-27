@@ -1,11 +1,18 @@
-import type { Room } from "livekit-client";
+import { DisconnectReason, type Room, RoomEvent } from "livekit-client";
 import { type FormEvent, useEffect, useRef, useState } from "react";
-import { checkRoom } from "./api.ts";
+import { checkRoom, type Refusal } from "./api.ts";
 import styles from "./Door.module.css";
 import { Door } from "./Door.tsx";
-import { Invite } from "./Invite.tsx";
 import { findNicknameProblem } from "./nickname.ts";
+import { RoomView } from "./RoomView.tsx";
 import { navigate } from "./route.ts";
+import {
+  createSeat,
+  forgetSeat,
+  holdSeat,
+  recallSeat,
+  rememberSeat,
+} from "./seat.ts";
 import { enterRoom } from "./session.ts";
 import { recall, remember } from "./storage.ts";
 import { Button } from "./ui/Button.tsx";
@@ -14,11 +21,17 @@ import { TextField } from "./ui/TextField.tsx";
 
 type View =
   | { name: "entrance"; refusal?: "invalid_nickname" | "unavailable" }
-  | { name: "entering" | "full" | "gone" }
-  | { name: "room" };
+  | { name: "entering" | "returning" | "full" | "gone" | "left" }
+  | { name: "lost"; stillFailing: boolean }
+  | { name: "room"; room: Room };
 
 /** What this page holds, and has to let go when it closes. */
-type Visit = { open: boolean; room?: Room };
+type Visit = {
+  open: boolean;
+  nickname: string;
+  seat?: { secret: string; release: () => void } | undefined;
+  room?: Room | undefined;
+};
 
 type Props = {
   code: string;
@@ -27,111 +40,216 @@ type Props = {
 };
 
 export function RoomPage({ code, nickname }: Props) {
-  const [view, setView] = useState<View>(() =>
-    nickname === undefined ? { name: "entrance" } : { name: "entering" },
-  );
+  const [view, setView] = useState<View>(() => {
+    if (recallSeat(code)) return { name: "returning" };
+    return { name: nickname === undefined ? "entrance" : "entering" };
+  });
   const [busy, setBusy] = useState(false);
-  const visit = useRef<Visit>({ open: false });
+  const visit = useRef<Visit>({ open: false, nickname: "" });
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs once per page.
   useEffect(() => {
-    const current: Visit = { open: true };
+    const current: Visit = { open: true, nickname: "" };
     visit.current = current;
-    if (nickname !== undefined) enter(nickname);
+    const saved = recallSeat(code);
+    if (saved) comeBack(saved);
+    else if (nickname !== undefined) enter(nickname);
     return () => {
       current.open = false;
-      current.room?.disconnect();
+      endVisit(current);
     };
   }, [code]);
+
+  async function comeBack(saved: { seat: string; nickname: string }) {
+    const current = visit.current;
+    const release = await holdSeat(saved.seat);
+    if (!current.open) {
+      release?.();
+    } else if (release) {
+      current.seat = { secret: saved.seat, release };
+      await enter(saved.nickname);
+    } else {
+      // This tab is a copy of another one, which is still in the room.
+      forgetSeat();
+      setView({ name: "entrance" });
+    }
+  }
 
   async function enter(nickname: string) {
     const current = visit.current;
     setBusy(true);
-    const result = await enterRoom(code, nickname);
+    if (!current.seat) {
+      const secret = createSeat();
+      const release = (await holdSeat(secret)) ?? (() => {});
+      if (!current.open) {
+        release();
+        return;
+      }
+      current.seat = { secret, release };
+    }
+    const seat = current.seat.secret;
+    const result = await enterRoom(code, nickname, seat);
     if (!current.open) {
       // The person left the page while it was connecting.
       if (result.status === "entered") result.room.disconnect();
       return;
     }
     setBusy(false);
-    if (result.status === "entered") {
-      current.room = result.room;
-      remember("nickname", nickname);
-      setView({ name: "room" });
-    } else if (result.status === "full" || result.status === "gone") {
-      setView({ name: result.status });
+    if (result.status !== "entered") {
+      refuse(result.status);
+      return;
+    }
+
+    const { room } = result;
+    current.room = room;
+    current.nickname = nickname;
+    room.on(RoomEvent.Disconnected, (reason) => {
+      // Leaving on purpose clears the room first.
+      if (current.room !== room) return;
+      current.room = undefined;
+      setView(
+        reason === DisconnectReason.ROOM_DELETED
+          ? { name: "gone" }
+          : { name: "lost", stillFailing: false },
+      );
+    });
+    remember("nickname", nickname);
+    rememberSeat({ code, seat, nickname });
+    setView({ name: "room", room });
+  }
+
+  function refuse(status: Refusal["status"]) {
+    if (status === "full" || status === "gone") {
+      setView({ name: status });
     } else {
-      setView({ name: "entrance", refusal: result.status });
+      setView((view) =>
+        view.name === "lost"
+          ? { name: "lost", stillFailing: true }
+          : { name: "entrance", refusal: status },
+      );
     }
   }
 
-  if (view.name === "entering") {
-    return (
-      <Door
-        key="entering"
-        title="Entrando na sala…"
-        text="Só um instante."
-        seats={0}
-      />
-    );
+  function leave() {
+    endVisit(visit.current);
+    forgetSeat();
+    setView({ name: "left" });
   }
 
-  if (view.name === "room") {
-    return (
-      <Door
-        key="room"
-        title="Você está na sala"
-        text="Mande o link para os amigos. A sala some 30 minutos depois de ficar vazia."
-        seats={1}
-        focusTitle
-      >
-        <Invite code={code} />
-      </Door>
-    );
-  }
-
-  if (view.name === "gone") {
-    return (
-      <Door
-        key="gone"
-        title="Esta sala não existe mais"
-        text="As salas somem 30 minutos depois de ficarem vazias. Crie outra e mande o novo link."
-        seats={0}
-        focusTitle
-      >
-        <Button variant="primary" onClick={() => navigate("/")}>
-          Criar outra sala
-        </Button>
-      </Door>
-    );
-  }
-
-  if (view.name === "full") {
-    return (
-      <Door
-        key="full"
-        title="Sala cheia"
-        text="Todos os lugares estão ocupados. Quando alguém sair, você pode entrar."
-        seats={6}
-        focusTitle
-      >
-        <Button variant="primary" onClick={() => setView({ name: "entrance" })}>
-          Tentar de novo
-        </Button>
-        <Button onClick={() => navigate("/")}>Criar outra sala</Button>
-      </Door>
-    );
-  }
-
-  return (
-    <Entrance
-      code={code}
-      busy={busy}
-      refusal={view.name === "entrance" ? view.refusal : undefined}
-      onEnter={enter}
-      onRefuse={(name) => setView({ name })}
-    />
+  const enterAgain = () => {
+    if (!busy) enter(visit.current.nickname);
+  };
+  const createAnother = (
+    <Button onClick={() => navigate("/")}>Criar outra sala</Button>
   );
+
+  switch (view.name) {
+    case "room":
+      return <RoomView room={view.room} code={code} onLeave={leave} />;
+    case "entrance":
+      return (
+        <Entrance
+          code={code}
+          busy={busy}
+          refusal={view.refusal}
+          onEnter={enter}
+          onRefuse={(name) => setView({ name })}
+        />
+      );
+    case "entering":
+      return (
+        <Door
+          key="entering"
+          title="Entrando na sala…"
+          text="Só um instante."
+          seats={0}
+        />
+      );
+    case "returning":
+      return (
+        <Door
+          key="returning"
+          title="Voltando para a sala…"
+          text="Só um instante."
+          seats={0}
+        />
+      );
+    case "gone":
+      return (
+        <Door
+          key="gone"
+          title="Esta sala não existe mais"
+          text="As salas somem 30 minutos depois de ficarem vazias. Crie outra e mande o novo link."
+          seats={0}
+          focusTitle
+        >
+          <Button variant="primary" onClick={() => navigate("/")}>
+            Criar outra sala
+          </Button>
+        </Door>
+      );
+    case "full":
+      return (
+        <Door
+          key="full"
+          title="Sala cheia"
+          text="Todos os lugares estão ocupados. Quando alguém sair, você pode entrar."
+          seats={6}
+          focusTitle
+        >
+          <Button
+            variant="primary"
+            onClick={() => setView({ name: "entrance" })}
+          >
+            Tentar de novo
+          </Button>
+          {createAnother}
+        </Door>
+      );
+    case "left":
+      return (
+        <Door
+          key="left"
+          title="Você saiu da sala"
+          text="O link continua valendo enquanto a sala existir."
+          seats={0}
+          focusTitle
+        >
+          <Button variant="primary" onClick={enterAgain}>
+            {busy ? "Entrando…" : "Entrar de novo"}
+          </Button>
+          {createAnother}
+        </Door>
+      );
+    case "lost":
+      return (
+        <Door
+          key="lost"
+          title="A conexão caiu"
+          text="Não foi possível voltar à sala sozinho. Confira sua internet."
+          seats={0}
+          focusTitle
+        >
+          {view.stillFailing && !busy && (
+            <Notice tone="error">
+              Ainda não deu certo. Espere um pouco e tente de novo.
+            </Notice>
+          )}
+          <Button variant="primary" onClick={enterAgain}>
+            {busy ? "Entrando…" : "Tentar de novo"}
+          </Button>
+          {createAnother}
+        </Door>
+      );
+  }
+}
+
+function endVisit(visit: Visit) {
+  const { room, seat } = visit;
+  visit.room = undefined;
+  visit.seat = undefined;
+  room?.disconnect();
+  seat?.release();
 }
 
 type EntranceProps = {
