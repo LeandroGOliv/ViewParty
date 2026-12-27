@@ -27,3 +27,7 @@ export async function enter(page: Page, code: string, nickname: string) {
   await page.getByLabel("Seu apelido").fill(nickname);
   await page.getByRole("button", { name: "Entrar" }).click();
 }
+
+/** The names in the list of participants. */
+export const people = (page: Page) =>
+  page.getByRole("list", { name: "Participantes" }).getByRole("listitem");

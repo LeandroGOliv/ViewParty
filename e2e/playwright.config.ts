@@ -9,6 +9,9 @@ process.loadEnvFile(fileURLToPath(new URL("../.env.example", import.meta.url)));
 
 export default defineConfig({
   testDir: ".",
+  fullyParallel: true,
+  // LiveKit tells the others about someone who is not streaming every 3 seconds only.
+  expect: { timeout: 10_000 },
   forbidOnly: Boolean(process.env.CI),
   reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",
   use: {

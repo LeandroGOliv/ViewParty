@@ -6,8 +6,9 @@ export type EnterResult = { status: "entered"; room: Room } | Refusal;
 export async function enterRoom(
   code: string,
   nickname: string,
+  seat: string,
 ): Promise<EnterResult> {
-  const access = await requestAccess(code, nickname);
+  const access = await requestAccess(code, nickname, seat);
   if (access.status !== "allowed") return access;
 
   const room = new Room();

@@ -70,10 +70,11 @@ export type AccessResult =
 export async function requestAccess(
   code: string,
   nickname: string,
+  seat: string,
 ): Promise<AccessResult> {
   try {
     const response = await api.api.rooms[":code"].participants.$post(
-      { param: { code }, json: { nickname } },
+      { param: { code }, json: { nickname, seat } },
       withTimeout(),
     );
 
