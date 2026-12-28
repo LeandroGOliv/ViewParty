@@ -59,8 +59,7 @@ export function usePeople(room: Room): Person[] {
     room.localParticipant,
     ...room.remoteParticipants.values(),
   ].sort(
-    // The time of arrival has whole seconds. The identity settles a tie in the same way
-    // for everyone.
+    // The identity settles a tie in the same way for everyone.
     (one, other) =>
       arrival(one) - arrival(other) || (one.identity < other.identity ? -1 : 1),
   );
@@ -155,6 +154,12 @@ export function useReconnecting(room: Room): boolean {
   return reconnecting;
 }
 
-function arrival({ joinedAt }: Participant): number {
-  return joinedAt?.getTime() ?? 0;
+/**
+ * LiveKit only offers whole seconds, and friends who get a link arrive together. It knows
+ * the milliseconds, but keeps them in a protected property.
+ */
+function arrival(participant: Participant): number {
+  // biome-ignore lint/complexity/useLiteralKeys: the way TypeScript allows to read it.
+  const exact = participant["participantInfo"]?.joinedAtMs;
+  return Number(exact || participant.joinedAt?.getTime() || 0);
 }
