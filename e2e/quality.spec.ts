@@ -71,6 +71,47 @@ test("the quality changes without interrupting who watches", {
   ).toHaveCount(1);
 });
 
+test("who watches limits only what they receive", { tag: "@alone" }, async ({
+  browser,
+}) => {
+  test.setTimeout(120_000);
+  const code = await createRoom();
+  const ana = await join(browser, code, "Ana");
+  const bia = await join(browser, code, "Bia");
+  const caio = await join(browser, code, "Caio");
+  for (const page of [bia, caio]) {
+    await page.setViewportSize({ width: 1920, height: 1080 });
+  }
+  await share(ana);
+  for (const page of [bia, caio]) {
+    await expect
+      .poll(() => receivedHeight(page), { timeout: LARGE_TIMEOUT })
+      .toBe(1080);
+  }
+  await screenOf(bia, "Ana")
+    .locator("video")
+    .evaluate((element) => {
+      element.dataset.mark = "same";
+    });
+
+  const limit = bia.getByLabel("Qualidade recebida: Tela de Ana");
+  for (const [option, height] of [
+    ["medium", 360],
+    ["low", 180],
+    ["auto", 1080],
+  ] as const) {
+    await limit.selectOption(option);
+    await expect
+      .poll(() => receivedHeight(bia), { timeout: LARGE_TIMEOUT })
+      .toBe(height);
+    expect(await receivedHeight(caio)).toBe(1080);
+  }
+  await expectToPlay(screenOf(bia, "Ana"));
+  await expect(
+    screenOf(bia, "Ana").locator('video[data-mark="same"]'),
+  ).toHaveCount(1);
+});
+
 test("a slow connection gets the small version, and the others do not", {
   tag: "@alone",
 }, async ({ browser }) => {

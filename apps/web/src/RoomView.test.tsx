@@ -1020,3 +1020,54 @@ it("closes the floating window when its stream ends", () => {
   });
   expect(document.pictureInPictureElement).toBeNull();
 });
+
+const received = (name: string) =>
+  screen.queryByRole<HTMLSelectElement>("combobox", {
+    name: `Qualidade recebida: ${name}`,
+  });
+
+it("limits the quality of one stream, until the person wants the best again", () => {
+  const { shared, camera } = setupStage();
+  const choose = (value: string) =>
+    fireEvent.change(received("Tela de Bia") as HTMLElement, {
+      target: { value },
+    });
+  expect(received("Tela de Bia")?.value).toBe("auto");
+
+  choose("medium");
+  expect(shared?.askedSize()).toBe("medium");
+  choose("low");
+  expect(shared?.askedSize()).toBe("small");
+  expect(camera?.askedSize()).toBe("small");
+
+  choose("auto");
+  expect(shared?.askedSize()).toBe("any");
+});
+
+it("remembers the limit of a stream that leaves the stage and comes back", () => {
+  const { shared, camera } = setupStage();
+  fireEvent.change(received("Tela de Bia") as HTMLElement, {
+    target: { value: "medium" },
+  });
+
+  fireEvent.keyDown(document.body, { key: "2" });
+  expect(received("Tela de Bia")).toBeNull();
+  expect(received("Câmera de Bia")?.value).toBe("auto");
+  expect(shared?.askedSize()).toBe("small");
+  expect(camera?.askedSize()).toBe("any");
+
+  fireEvent.keyDown(document.body, { key: "1" });
+  expect(received("Tela de Bia")?.value).toBe("medium");
+  expect(shared?.askedSize()).toBe("medium");
+});
+
+it("does not offer a limit for the person's own stream", () => {
+  const { emit, publish } = setup();
+  act(() => {
+    publish("me", Track.Source.ScreenShare);
+    emit(RoomEvent.LocalTrackPublished);
+  });
+
+  expect(onStage()).toEqual(["Tela de Ana (você)"]);
+  expect(screen.queryByLabelText(/^Qualidade recebida/)).toBeNull();
+});

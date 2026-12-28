@@ -4,6 +4,7 @@ import {
   VideoQuality,
 } from "livekit-client";
 import { type RefObject, useEffect, useRef, useState } from "react";
+import { type Limit, ReceivedQuality } from "./ReceivedQuality.tsx";
 import { StreamSound } from "./StreamSound.tsx";
 import styles from "./StreamTile.module.css";
 import { Button } from "./ui/Button.tsx";
@@ -38,7 +39,8 @@ export function StreamTile({
   const video = useRef<HTMLVideoElement>(null);
   const isThumbnail = Boolean(onPick);
   const { active: isFloating, toggle: toggleFloating } = useFloating(video);
-  const isSmall = isThumbnail && !isFloating;
+  const [limit, setLimit] = useState<Limit>("auto");
+  const best = isThumbnail && !isFloating ? "low" : limit;
   const { nickname, isMe, color } = stream.person;
   const isCamera = stream.kind === "camera";
   const kind = isCamera ? "Câmera" : "Tela";
@@ -48,11 +50,12 @@ export function StreamTile({
   useEffect(() => {
     if (isMe) return;
     const received = publication as RemoteTrackPublication;
-    if (isSmall) received.setVideoQuality(VideoQuality.LOW);
+    if (best === "low") received.setVideoQuality(VideoQuality.LOW);
+    else if (best === "medium") received.setVideoQuality(VideoQuality.MEDIUM);
     // Not the high quality: a small window that is shared may have no version of that name,
     // and LiveKit would then ignore the size of the video on this page.
     else received.setVideoDimensions(ANY_SIZE);
-  }, [publication, isMe, isSmall]);
+  }, [publication, isMe, best]);
 
   useKeys((key) => {
     if (key === "p" && !isThumbnail) toggleFloating?.();
@@ -109,6 +112,13 @@ export function StreamTile({
                 {stream.hasSound ? "Com som" : "Sem som"}
               </span>
             ))}
+          {!isThumbnail && !isMe && (
+            <ReceivedQuality
+              streamName={`${kind} de ${name}`}
+              value={limit}
+              onChange={setLimit}
+            />
+          )}
           {!isThumbnail && toggleFloating && (
             <Button onClick={toggleFloating} aria-keyshortcuts="P">
               {isFloating ? "Fechar janela flutuante" : "Janela flutuante"}
