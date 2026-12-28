@@ -124,6 +124,7 @@ test("@production a forged address does not escape the limit of wrong passwords"
 test("@production the services come back by themselves after a failure", async ({
   request,
 }) => {
+  test.setTimeout(180_000);
   for (const service of ["app", "livekit"]) {
     const container = containerOf(service);
     const restarts = () =>
@@ -146,6 +147,15 @@ test("@production the services come back by themselves after a failure", async (
       { timeout: 60_000 },
     )
     .toBe(201);
+
+  // The app talks to LiveKit directly. Browsers go through the proxy, which takes longer to
+  // find it again.
+  const livekit = (process.env.LIVEKIT_URL ?? "").replace(/^ws/, "http");
+  await expect
+    .poll(async () => (await request.get(livekit)).status(), {
+      timeout: 60_000,
+    })
+    .toBe(200);
 });
 
 test("@production the logs keep no password, token or room code", async ({
