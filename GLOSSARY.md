@@ -8,6 +8,8 @@ Use these terms in code, tests and documents.
   it is enough to join.
 - **Group password:** the single password, shared by the group of friends, required
   to create a room. It is not needed to join one.
+- **Room password:** an optional password that who creates a room chooses for it. Joining then
+  requires it, besides the link. A room that has one is **locked**.
 - **Participant:** someone connected to a room. All participants have the same
   powers; there is no owner.
 - **Seat:** the secret that a browser tab keeps so that it is the same participant after

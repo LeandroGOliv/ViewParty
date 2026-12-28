@@ -28,6 +28,7 @@ beforeEach(() => {
     status: "open",
     participants: 2,
     full: false,
+    locked: false,
   });
 });
 
@@ -58,6 +59,7 @@ it("enters with a nickname and remembers it", async () => {
     "abc",
     "Ana",
     expect.any(String),
+    "",
   );
   expect(recall("nickname")).toBe("Ana");
   expect(screen.getByText(`${location.origin}/s/abc`)).toBeDefined();
@@ -70,7 +72,12 @@ it("fills in the last nickname", async () => {
   expect(field().value).toBe("Bia");
   enter();
   await vi.waitFor(() =>
-    expect(enterRoom).toHaveBeenCalledWith("abc", "Bia", expect.any(String)),
+    expect(enterRoom).toHaveBeenCalledWith(
+      "abc",
+      "Bia",
+      expect.any(String),
+      "",
+    ),
   );
 });
 
@@ -101,6 +108,7 @@ it("says that the room is full, and lets the person try again", async () => {
     status: "open",
     participants: 6,
     full: true,
+    locked: false,
   });
   render(<RoomPage code="abc" />);
 
@@ -340,4 +348,78 @@ it("falls back to the entrance when a new room cannot be entered", async () => {
   expect(field().value).toBe("Ana");
   enter();
   await findRoom();
+});
+
+const passwordField = () =>
+  screen.findByLabelText<HTMLInputElement>("Senha da sala");
+
+it("asks for the password of a locked room, and keeps it for a reload", async () => {
+  vi.mocked(checkRoom).mockResolvedValue({
+    status: "open",
+    participants: 1,
+    full: false,
+    locked: true,
+  });
+  vi.mocked(enterRoom).mockResolvedValueOnce({ status: "wrong_password" });
+  render(<RoomPage code="abc" />);
+  fireEvent.change(await passwordField(), { target: { value: "errada" } });
+  typeAndEnter("Ana");
+
+  expect(await screen.findByText(/^Senha incorreta/)).toBeDefined();
+  expect(document.activeElement).toBe(await passwordField());
+
+  fireEvent.change(await passwordField(), { target: { value: "sofá" } });
+  enter();
+  await findRoom();
+  expect(vi.mocked(enterRoom).mock.lastCall?.[3]).toBe("sofá");
+  expect(screen.getByText(/^Esta sala tem senha/)).toBeDefined();
+
+  // The page goes away without leaving, as in a reload.
+  cleanup();
+  ({ room } = createFakeRoom());
+  vi.mocked(enterRoom).mockResolvedValue({ status: "entered", room });
+  render(<RoomPage code="abc" />);
+  await findRoom();
+  expect(vi.mocked(enterRoom).mock.lastCall?.[3]).toBe("sofá");
+});
+
+it("does not enter a locked room without a password", async () => {
+  vi.mocked(checkRoom).mockResolvedValue({
+    status: "open",
+    participants: 1,
+    full: false,
+    locked: true,
+  });
+  render(<RoomPage code="abc" />);
+  await passwordField();
+  typeAndEnter("Ana");
+
+  expect(screen.getByText("Digite a senha da sala.")).toBeDefined();
+  expect(enterRoom).not.toHaveBeenCalled();
+});
+
+it("asks for the password when only the server knows about it", async () => {
+  vi.mocked(checkRoom).mockResolvedValue({ status: "unavailable" });
+  vi.mocked(enterRoom).mockResolvedValueOnce({ status: "password_required" });
+  render(<RoomPage code="abc" />);
+  typeAndEnter("Ana");
+
+  expect(await passwordField()).toBeDefined();
+  expect(screen.getByText("Digite a senha da sala.")).toBeDefined();
+});
+
+it("explains a block after many wrong passwords", async () => {
+  vi.mocked(enterRoom).mockResolvedValueOnce({ status: "too_many_attempts" });
+  render(<RoomPage code="abc" />);
+  typeAndEnter("Ana");
+
+  expect(await screen.findByText(/^Muitas tentativas/)).toBeDefined();
+  expect(await passwordField()).toBeDefined();
+});
+
+it("who creates a locked room enters directly", async () => {
+  render(<RoomPage code="abc" nickname="Ana" password="sofá" />);
+
+  await findRoom();
+  expect(vi.mocked(enterRoom).mock.lastCall?.[3]).toBe("sofá");
 });

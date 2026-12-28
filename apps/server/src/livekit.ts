@@ -28,10 +28,12 @@ export function createLiveKit(
   );
 
   return {
-    async createRoom(code) {
+    async createRoom(code, passwordHash) {
       await rooms.createRoom({
         name: await nameOf(code),
         maxParticipants,
+        // Everyone in the room can read it.
+        metadata: passwordHash ? JSON.stringify({ passwordHash }) : "",
         // Nobody joined, and everybody left.
         emptyTimeout: expirySeconds,
         departureTimeout: expirySeconds,
@@ -48,6 +50,9 @@ export function createLiveKit(
       return {
         identities: participants.map(({ identity }) => identity),
         maxParticipants: room.maxParticipants,
+        passwordHash: room.metadata
+          ? JSON.parse(room.metadata).passwordHash
+          : null,
       };
     },
 

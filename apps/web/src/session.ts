@@ -8,10 +8,11 @@ export async function enterRoom(
   code: string,
   nickname: string,
   seat: string,
+  password?: string,
 ): Promise<EnterResult> {
   if (!isBrowserSupported()) return { status: "unsupported" };
 
-  const access = await requestAccess(code, nickname, seat);
+  const access = await requestAccess(code, nickname, seat, password);
   if (access.status !== "allowed") return access;
 
   const room = new Room({

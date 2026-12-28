@@ -29,10 +29,10 @@ afterEach(() => {
 });
 
 it("connects with the access that the server gave", async () => {
-  const result = await enterRoom("abc", "Ana", "seat");
+  const result = await enterRoom("abc", "Ana", "seat", "sofá");
 
   expect(result.status).toBe("entered");
-  expect(requestAccess).toHaveBeenCalledWith("abc", "Ana", "seat");
+  expect(requestAccess).toHaveBeenCalledWith("abc", "Ana", "seat", "sofá");
   expect(connect).toHaveBeenCalledWith("ws://livekit", "token");
 });
 
@@ -48,8 +48,11 @@ it.each(["full", "gone", "invalid_nickname", "unavailable"] as const)(
 
 // LiveKit refuses without a reason that the browser can read.
 it.each([
-  [{ status: "open", participants: 6, full: true }, "full"],
-  [{ status: "open", participants: 2, full: false }, "unavailable"],
+  [{ status: "open", participants: 6, full: true, locked: false }, "full"],
+  [
+    { status: "open", participants: 2, full: false, locked: false },
+    "unavailable",
+  ],
   [{ status: "gone" }, "gone"],
   [{ status: "unavailable" }, "unavailable"],
 ] as const)("asks why it was refused: %j", async (room, status) => {

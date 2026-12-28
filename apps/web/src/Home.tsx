@@ -8,7 +8,9 @@ import { Button } from "./ui/Button.tsx";
 import { Notice } from "./ui/Notice.tsx";
 import { TextField } from "./ui/TextField.tsx";
 
-type Props = { onCreate: (code: string, nickname: string) => void };
+type Props = {
+  onCreate: (code: string, nickname: string, roomPassword: string) => void;
+};
 
 export function Home({ onCreate }: Props) {
   const [savedPassword, setSavedPassword] = useState(() =>
@@ -21,6 +23,7 @@ export function Home({ onCreate }: Props) {
   const [problem, setProblem] = useState<string>();
   const nicknameField = useRef<HTMLInputElement>(null);
   const passwordField = useRef<HTMLInputElement>(null);
+  const roomPasswordField = useRef<HTMLInputElement>(null);
   const present = useRef(false);
 
   useEffect(() => {
@@ -46,14 +49,17 @@ export function Home({ onCreate }: Props) {
     }
 
     setBusy(true);
-    const result = await createRoom(password);
+    const roomPassword = (roomPasswordField.current?.value ?? "").trim();
+    const result = await createRoom(password, roomPassword);
     setBusy(false);
 
     if (result.status === "created") {
       remember("groupPassword", password);
       remember("nickname", nickname);
       // The person may have left the page in the meantime.
-      if (present.current) onCreate(result.code, nickname);
+      if (present.current) {
+        onCreate(result.code, nickname, roomPassword);
+      }
     } else if (result.status === "wrong_password") {
       forget("groupPassword");
       setSavedPassword(null);
@@ -91,6 +97,13 @@ export function Home({ onCreate }: Props) {
             error={passwordError}
           />
         )}
+        <TextField
+          ref={roomPasswordField}
+          label="Senha da sala (opcional)"
+          // Visible, because the person has to tell it to the others.
+          autoComplete="off"
+          maxLength={100}
+        />
         <Button type="submit" variant="primary">
           {busy ? "Criando sala…" : "Criar sala"}
         </Button>

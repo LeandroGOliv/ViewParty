@@ -20,6 +20,7 @@ beforeEach(() => {
     status: "open",
     participants: 0,
     full: false,
+    locked: false,
   });
   vi.mocked(createRoom).mockResolvedValue({ status: "created", code: "abc" });
 });

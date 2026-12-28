@@ -39,3 +39,14 @@ it.each([
     expect(screen.getByText(link())).toBeDefined();
   },
 );
+
+it("reminds that the room has a password", async () => {
+  vi.stubGlobal("navigator", { clipboard: { writeText: async () => {} } });
+  render(<Invite code="abc" locked />);
+  expect(screen.getByText(/^Esta sala tem senha/)).toBeDefined();
+
+  fireEvent.click(screen.getByRole("button", { name: "Copiar link" }));
+  expect(
+    await screen.findByText("Link copiado. Mande a senha da sala também."),
+  ).toBeDefined();
+});

@@ -23,6 +23,12 @@ import { TextField } from "./ui/TextField.tsx";
 const WAKE_MS = 1000;
 
 type RefusedStatus = Exclude<EnterResult["status"], "entered">;
+const PASSWORD_REFUSALS = [
+  "password_required",
+  "wrong_password",
+  "too_many_attempts",
+];
+
 type EntranceRefusal = Exclude<RefusedStatus, "full" | "gone">;
 
 type View =
@@ -40,6 +46,8 @@ type View =
 type Visit = {
   open: boolean;
   nickname: string;
+  /** Of the room. Empty when it has none. */
+  password: string;
   seat?: { secret: string; release: () => void } | undefined;
   room?: Room | undefined;
 };
@@ -48,37 +56,42 @@ type Props = {
   code: string;
   /** Of who has just created the room, and so enters without being asked. */
   nickname?: string | undefined;
+  password?: string | undefined;
 };
 
-export function RoomPage({ code, nickname }: Props) {
+export function RoomPage({ code, nickname, password = "" }: Props) {
   const [view, setView] = useState<View>(() => {
     if (recallSeat(code)) return { name: "returning" };
     return { name: nickname === undefined ? "entrance" : "entering" };
   });
   const [busy, setBusy] = useState(false);
-  const visit = useRef<Visit>({ open: false, nickname: "" });
+  const visit = useRef<Visit>({ open: false, nickname: "", password: "" });
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs once per page.
   useEffect(() => {
-    const current: Visit = { open: true, nickname: "" };
+    const current: Visit = { open: true, nickname: "", password: "" };
     visit.current = current;
     const saved = recallSeat(code);
     if (saved) comeBack(saved);
-    else if (nickname !== undefined) enter(nickname);
+    else if (nickname !== undefined) enter(nickname, password);
     return () => {
       current.open = false;
       endVisit(current);
     };
   }, [code]);
 
-  async function comeBack(saved: { seat: string; nickname: string }) {
+  async function comeBack(saved: {
+    seat: string;
+    nickname: string;
+    password?: string | undefined;
+  }) {
     const current = visit.current;
     const release = await holdSeat(saved.seat);
     if (!current.open) {
       release?.();
     } else if (release) {
       current.seat = { secret: saved.seat, release };
-      await enter(saved.nickname);
+      await enter(saved.nickname, saved.password);
     } else {
       // This tab is a copy of another one, which is still in the room.
       forgetSeat();
@@ -86,7 +99,7 @@ export function RoomPage({ code, nickname }: Props) {
     }
   }
 
-  async function enter(nickname: string) {
+  async function enter(nickname: string, password = "") {
     const current = visit.current;
     setBusy(true);
     if (!current.seat) {
@@ -99,7 +112,7 @@ export function RoomPage({ code, nickname }: Props) {
       current.seat = { secret, release };
     }
     const seat = current.seat.secret;
-    const result = await enterRoom(code, nickname, seat);
+    const result = await enterRoom(code, nickname, seat, password);
     if (!current.open) {
       // The person left the page while it was connecting.
       if (result.status === "entered") result.room.disconnect();
@@ -114,6 +127,7 @@ export function RoomPage({ code, nickname }: Props) {
     const { room } = result;
     current.room = room;
     current.nickname = nickname;
+    current.password = password;
     room.on(RoomEvent.Disconnected, (reason) => {
       // Leaving on purpose clears the room first.
       if (current.room !== room) return;
@@ -129,7 +143,7 @@ export function RoomPage({ code, nickname }: Props) {
       );
     });
     remember("nickname", nickname);
-    rememberSeat({ code, seat, nickname });
+    rememberSeat({ code, seat, nickname, password });
     setView({ name: "room", room });
   }
 
@@ -152,7 +166,7 @@ export function RoomPage({ code, nickname }: Props) {
   }
 
   const enterAgain = () => {
-    if (!busy) enter(visit.current.nickname);
+    if (!busy) enter(visit.current.nickname, visit.current.password);
   };
   const isLost = view.name === "lost";
   const asleep = isLost && view.asleep;
@@ -179,7 +193,14 @@ export function RoomPage({ code, nickname }: Props) {
 
   switch (view.name) {
     case "room":
-      return <RoomView room={view.room} code={code} onLeave={leave} />;
+      return (
+        <RoomView
+          room={view.room}
+          code={code}
+          locked={visit.current.password !== ""}
+          onLeave={leave}
+        />
+      );
     case "entrance":
       return (
         <Entrance
@@ -286,19 +307,40 @@ function endVisit(visit: Visit) {
   seat?.release();
 }
 
+const MISSING_PASSWORD = "Digite a senha da sala.";
+
+function explainPassword(
+  refusal: EntranceRefusal | undefined,
+): string | undefined {
+  switch (refusal) {
+    case "password_required":
+      return MISSING_PASSWORD;
+    case "wrong_password":
+      return "Senha incorreta. Confira com quem mandou o link.";
+    case "too_many_attempts":
+      return "Muitas tentativas com senha errada. Espere 15 minutos e tente de novo.";
+    default:
+      return undefined;
+  }
+}
+
 type EntranceProps = {
   code: string;
   busy: boolean;
   refusal: EntranceRefusal | undefined;
-  onEnter: (nickname: string) => void;
+  onEnter: (nickname: string, password: string) => void;
   onRefuse: (view: "full" | "gone") => void;
 };
 
 function Entrance({ code, busy, refusal, onEnter, onRefuse }: EntranceProps) {
   const [seats, setSeats] = useState(0);
+  const [locked, setLocked] = useState(false);
   const [problem, setProblem] = useState<string>();
+  const [passwordProblem, setPasswordProblem] = useState<string>();
   const [savedNickname] = useState(() => recall("nickname") ?? "");
   const field = useRef<HTMLInputElement>(null);
+  const passwordField = useRef<HTMLInputElement>(null);
+  const asksPassword = locked || PASSWORD_REFUSALS.includes(refusal ?? "");
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: checks once per visit.
   useEffect(() => {
@@ -308,6 +350,7 @@ function Entrance({ code, busy, refusal, onEnter, onRefuse }: EntranceProps) {
       if (room.status === "gone") onRefuse("gone");
       if (room.status === "open") {
         setSeats(room.participants);
+        setLocked(room.locked);
         if (room.full) onRefuse("full");
       }
     });
@@ -325,15 +368,25 @@ function Entrance({ code, busy, refusal, onEnter, onRefuse }: EntranceProps) {
     if (nicknameError) field.current?.focus();
   }, [nicknameError]);
 
+  const passwordError =
+    passwordProblem ?? (busy ? undefined : explainPassword(refusal));
+  useEffect(() => {
+    if (passwordError) passwordField.current?.focus();
+  }, [passwordError]);
+
   function submit(event: FormEvent) {
     event.preventDefault();
     if (busy) return;
 
     const nickname = (field.current?.value ?? "").trim();
     const found = findNicknameProblem(nickname);
+    const password = (passwordField.current?.value ?? "").trim();
+    const isMissing = asksPassword && !password;
     setProblem(found);
+    setPasswordProblem(isMissing ? MISSING_PASSWORD : undefined);
     if (found) field.current?.focus();
-    else onEnter(nickname);
+    else if (isMissing) passwordField.current?.focus();
+    else onEnter(nickname, password);
   }
 
   return (
@@ -350,6 +403,15 @@ function Entrance({ code, busy, refusal, onEnter, onRefuse }: EntranceProps) {
           autoComplete="nickname"
           error={nicknameError}
         />
+        {asksPassword && (
+          <TextField
+            ref={passwordField}
+            label="Senha da sala"
+            type="password"
+            autoComplete="off"
+            error={passwordError}
+          />
+        )}
         <Button type="submit" variant="primary">
           {busy ? "Entrando…" : "Entrar"}
         </Button>

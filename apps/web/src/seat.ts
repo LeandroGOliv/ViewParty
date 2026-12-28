@@ -1,6 +1,12 @@
 // The place of this browser tab in a room. Its secret gives the tab the same identity
 // after a reload, so that LiveKit replaces the old connection instead of adding a person.
-type SavedSeat = { code: string; seat: string; nickname: string };
+type SavedSeat = {
+  code: string;
+  seat: string;
+  nickname: string;
+  /** Of a locked room, so that a reload does not ask for it again. */
+  password?: string | undefined;
+};
 
 const KEY = "viewparty:seat";
 // A reloaded page may start before the old one lets the seat go.
@@ -19,7 +25,12 @@ export function recallSeat(code: string): SavedSeat | null {
       sessionStorage.getItem(KEY) ?? "null",
     );
     return saved?.code === code && saved.seat && saved.nickname
-      ? { code, seat: saved.seat, nickname: saved.nickname }
+      ? {
+          code,
+          seat: saved.seat,
+          nickname: saved.nickname,
+          password: saved.password,
+        }
       : null;
   } catch {
     return null;

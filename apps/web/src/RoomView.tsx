@@ -18,9 +18,14 @@ import {
   useStreams,
 } from "./use-room.ts";
 
-type Props = { room: Room; code: string; onLeave: () => void };
+type Props = {
+  room: Room;
+  code: string;
+  locked?: boolean;
+  onLeave: () => void;
+};
 
-export function RoomView({ room, code, onLeave }: Props) {
+export function RoomView({ room, code, locked = false, onLeave }: Props) {
   const people = usePeople(room);
   const { screens, cameras } = useStreams(room, people);
   const streams = [...screens, ...cameras];
@@ -36,7 +41,7 @@ export function RoomView({ room, code, onLeave }: Props) {
       <header className={styles.top}>
         <p className={styles.logo}>ViewParty</p>
         <People people={people} />
-        {onAir && <Invite code={code} compact />}
+        {onAir && <Invite code={code} locked={locked} compact />}
         <div className={styles.theme}>
           <ThemeSwitch />
         </div>
@@ -67,7 +72,7 @@ export function RoomView({ room, code, onLeave }: Props) {
             Mande o link para os amigos. A sala some 30 minutos depois de ficar
             vazia.
           </p>
-          <Invite code={code} />
+          <Invite code={code} locked={locked} />
         </section>
       )}
       <div className={styles.controls}>
