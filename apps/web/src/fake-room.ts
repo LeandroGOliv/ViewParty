@@ -14,7 +14,9 @@ function createParticipant(identity: string, name: string, joinedAt: number) {
   return {
     identity,
     name,
-    joinedAt: new Date(joinedAt),
+    // As in LiveKit, whose public time has whole seconds only.
+    joinedAt: new Date(Math.floor(joinedAt / 1000) * 1000),
+    participantInfo: { joinedAtMs: BigInt(joinedAt) },
     publications,
     getTrackPublication: (source: string) => publications.get(source),
   };
