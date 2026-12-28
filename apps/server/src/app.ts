@@ -22,6 +22,8 @@ export type Rooms = {
     maxParticipants: number;
     /** Null when the link is enough to join. */
     passwordHash: string | null;
+    /** When it ends, even with people inside. */
+    closesAt: number;
   } | null>;
   createAccess(
     code: string,
@@ -158,10 +160,13 @@ export function createApp({
             roomAttempts.reset(origin);
           }
 
-          return c.json(
-            await rooms.createAccess(code, { identity, nickname }),
-            200,
+          const access = await rooms.createAccess(code, { identity, nickname });
+          // Not the time itself: the clock of the visitor may be wrong.
+          const closesInSeconds = Math.max(
+            0,
+            Math.round((room.closesAt - now()) / 1000),
           );
+          return c.json({ ...access, closesInSeconds }, 200);
         } catch (error) {
           return unavailable(c, error);
         }

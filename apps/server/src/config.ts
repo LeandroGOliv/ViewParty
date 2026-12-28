@@ -1,6 +1,7 @@
 const DEFAULT_PORT = 3000;
 const DEFAULT_MAX_PARTICIPANTS = 6;
 const DEFAULT_ROOM_EXPIRY_SECONDS = 30 * 60;
+const DEFAULT_ROOM_MAX_SECONDS = 4 * 60 * 60;
 
 // Public, because they are in .env.example and infra/livekit.dev.yaml.
 const DEVELOPMENT_ONLY = [
@@ -22,7 +23,13 @@ export type LiveKitConfig = {
   apiSecret: string;
 };
 
-export type RoomLimits = { maxParticipants: number; expirySeconds: number };
+export type RoomLimits = {
+  maxParticipants: number;
+  /** How long a room without people lasts. */
+  expirySeconds: number;
+  /** How long any room lasts. */
+  maxSeconds: number;
+};
 
 export function readPort(env: Env): number {
   if (!env.PORT) return DEFAULT_PORT;
@@ -79,6 +86,7 @@ export function readRoomLimits(env: Env): RoomLimits {
       "ROOM_EXPIRY_SECONDS",
       DEFAULT_ROOM_EXPIRY_SECONDS,
     ),
+    maxSeconds: readPositive(env, "ROOM_MAX_SECONDS", DEFAULT_ROOM_MAX_SECONDS),
   };
 }
 

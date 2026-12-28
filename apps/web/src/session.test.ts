@@ -21,6 +21,7 @@ beforeEach(() => {
     status: "allowed",
     url: "ws://livekit",
     token: "token",
+    closesInSeconds: 60,
   });
 });
 
@@ -29,9 +30,10 @@ afterEach(() => {
 });
 
 it("connects with the access that the server gave", async () => {
+  vi.spyOn(Date, "now").mockReturnValue(1000);
   const result = await enterRoom("abc", "Ana", "seat", "sofá");
 
-  expect(result.status).toBe("entered");
+  expect(result).toMatchObject({ status: "entered", closesAt: 61_000 });
   expect(requestAccess).toHaveBeenCalledWith("abc", "Ana", "seat", "sofá");
   expect(connect).toHaveBeenCalledWith("ws://livekit", "token");
 });

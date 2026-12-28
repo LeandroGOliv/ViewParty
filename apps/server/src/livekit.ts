@@ -1,5 +1,6 @@
 import {
   AccessToken,
+  type Room,
   RoomServiceClient,
   TrackSource,
 } from "livekit-server-sdk";
@@ -16,10 +17,18 @@ const TOKEN_TTL_SECONDS = 5 * 60;
  */
 const nameOf = (code: string) => hash(`room:${code}`);
 
+/** What the server writes on a room when it creates it. Everyone in the room can read it. */
+type Notes = { passwordHash: string | null; maxSeconds: number };
+
+const readNotes = (room: Room): Notes => JSON.parse(room.metadata);
+
+const closingTimeOf = (room: Room): number =>
+  (Number(room.creationTime) + readNotes(room).maxSeconds) * 1000;
+
 export function createLiveKit(
   { url, apiUrl, apiKey, apiSecret }: LiveKitConfig,
-  { maxParticipants, expirySeconds }: RoomLimits,
-): Rooms {
+  { maxParticipants, expirySeconds, maxSeconds }: RoomLimits,
+) {
   // The administration API is on the same host and port as the WebSocket, over HTTP.
   const rooms = new RoomServiceClient(
     apiUrl.replace(/^ws/, "http"),
@@ -28,12 +37,19 @@ export function createLiveKit(
   );
 
   return {
+    /** LiveKit has no limit for a room with people. Leaves no room without one. */
+    async closeOldRooms() {
+      const old = (await rooms.listRooms()).filter(
+        (room) => room.metadata && closingTimeOf(room) <= Date.now(),
+      );
+      await Promise.all(old.map(({ name }) => rooms.deleteRoom(name)));
+    },
+
     async createRoom(code, passwordHash) {
       await rooms.createRoom({
         name: await nameOf(code),
         maxParticipants,
-        // Everyone in the room can read it.
-        metadata: passwordHash ? JSON.stringify({ passwordHash }) : "",
+        metadata: JSON.stringify({ passwordHash, maxSeconds } satisfies Notes),
         // Nobody joined, and everybody left.
         emptyTimeout: expirySeconds,
         departureTimeout: expirySeconds,
@@ -50,9 +66,8 @@ export function createLiveKit(
       return {
         identities: participants.map(({ identity }) => identity),
         maxParticipants: room.maxParticipants,
-        passwordHash: room.metadata
-          ? JSON.parse(room.metadata).passwordHash
-          : null,
+        passwordHash: readNotes(room).passwordHash,
+        closesAt: closingTimeOf(room),
       };
     },
 
@@ -76,5 +91,5 @@ export function createLiveKit(
       });
       return { url, token: await token.toJwt() };
     },
-  };
+  } satisfies Rooms & { closeOldRooms(): Promise<void> };
 }

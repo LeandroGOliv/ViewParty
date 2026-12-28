@@ -22,6 +22,9 @@ import { TextField } from "./ui/TextField.tsx";
 /** After this, a page that is closing is already gone. */
 const WAKE_MS = 1000;
 
+/** The clocks and the times of LiveKit are not exact. */
+const CLOSING_MARGIN_MS = 5000;
+
 type RefusedStatus = Exclude<EnterResult["status"], "entered">;
 const PASSWORD_REFUSALS = [
   "password_required",
@@ -33,14 +36,14 @@ type EntranceRefusal = Exclude<RefusedStatus, "full" | "gone">;
 
 type View =
   | { name: "entrance"; refusal?: EntranceRefusal }
-  | { name: "entering" | "returning" | "full" | "gone" | "left" }
+  | { name: "entering" | "returning" | "full" | "gone" | "ended" | "left" }
   | {
       name: "lost";
       stillFailing: boolean;
       /** The browser stopped the page, as when a phone is locked. */
       asleep: boolean;
     }
-  | { name: "room"; room: Room };
+  | { name: "room"; room: Room; closesAt: number };
 
 /** What this page holds, and has to let go when it closes. */
 type Visit = {
@@ -124,7 +127,7 @@ export function RoomPage({ code, nickname, password = "" }: Props) {
       return;
     }
 
-    const { room } = result;
+    const { room, closesAt } = result;
     current.room = room;
     current.nickname = nickname;
     current.password = password;
@@ -134,7 +137,10 @@ export function RoomPage({ code, nickname, password = "" }: Props) {
       current.room = undefined;
       setView(
         reason === DisconnectReason.ROOM_DELETED
-          ? { name: "gone" }
+          ? {
+              name:
+                Date.now() >= closesAt - CLOSING_MARGIN_MS ? "ended" : "gone",
+            }
           : {
               name: "lost",
               stillFailing: false,
@@ -144,7 +150,7 @@ export function RoomPage({ code, nickname, password = "" }: Props) {
     });
     remember("nickname", nickname);
     rememberSeat({ code, seat, nickname, password });
-    setView({ name: "room", room });
+    setView({ name: "room", room, closesAt });
   }
 
   function refuse(status: RefusedStatus) {
@@ -198,6 +204,7 @@ export function RoomPage({ code, nickname, password = "" }: Props) {
           room={view.room}
           code={code}
           locked={visit.current.password !== ""}
+          closesAt={view.closesAt}
           onLeave={leave}
         />
       );
@@ -235,6 +242,20 @@ export function RoomPage({ code, nickname, password = "" }: Props) {
           key="gone"
           title="Esta sala não existe mais"
           text="As salas somem 30 minutos depois de ficarem vazias. Crie outra e mande o novo link."
+          seats={0}
+          focusTitle
+        >
+          <Button variant="primary" onClick={() => navigate("/")}>
+            Criar outra sala
+          </Button>
+        </Door>
+      );
+    case "ended":
+      return (
+        <Door
+          key="ended"
+          title="O tempo desta sala acabou"
+          text="Cada sala tem uma duração máxima. Para continuar, crie outra e mande o novo link."
           seats={0}
           focusTitle
         >

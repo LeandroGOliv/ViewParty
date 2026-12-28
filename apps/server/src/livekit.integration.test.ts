@@ -9,7 +9,7 @@ process.loadEnvFile(
   fileURLToPath(new URL("../../../.env.example", import.meta.url)),
 );
 const config = readLiveKitConfig(process.env);
-const limits = { maxParticipants: 6, expirySeconds: 1800 };
+const limits = { maxParticipants: 6, expirySeconds: 1800, maxSeconds: 14_400 };
 const liveKit = createLiveKit(config, limits);
 
 // LiveKit answers here with the same checks it applies when a browser joins.
@@ -32,6 +32,7 @@ it("creates a room that can be found and joined", async () => {
     identities: [],
     maxParticipants: 6,
     passwordHash: null,
+    closesAt: expect.any(Number),
   });
   expect(await tryToJoin(await tokenFrom(liveKit, code))).toBe(200);
 });
@@ -58,10 +59,11 @@ it("creates a room with the configured limits", async () => {
   const code = randomUUID();
   // Tells this room from the others that are open.
   const expirySeconds = 45 + randomInt(1000);
-  await createLiveKit(config, { maxParticipants: 3, expirySeconds }).createRoom(
-    code,
-    null,
-  );
+  await createLiveKit(config, {
+    ...limits,
+    maxParticipants: 3,
+    expirySeconds,
+  }).createRoom(code, null);
 
   const all = await new RoomServiceClient(
     config.url.replace(/^ws/, "http"),
@@ -105,4 +107,29 @@ it("keeps the hash of the password with the room", async () => {
   await liveKit.createRoom(code, "a-hash");
 
   expect(await liveKit.getRoom(code)).toMatchObject({ passwordHash: "a-hash" });
+});
+
+it("closes only the rooms that lasted too long, even with other limits now", async () => {
+  const short = randomUUID();
+  const long = randomUUID();
+  const start = Date.now();
+  await createLiveKit(config, { ...limits, maxSeconds: 1 }).createRoom(
+    short,
+    null,
+  );
+  await liveKit.createRoom(long, null);
+  // LiveKit keeps the creation in whole seconds.
+  const closesAt = (await liveKit.getRoom(long))?.closesAt ?? 0;
+  expect(Math.abs(closesAt - start - 14_400_000)).toBeLessThan(2000);
+
+  await expect
+    .poll(
+      async () => {
+        await liveKit.closeOldRooms();
+        return liveKit.getRoom(short);
+      },
+      { timeout: 5000 },
+    )
+    .toBeNull();
+  expect(await liveKit.getRoom(long)).not.toBeNull();
 });

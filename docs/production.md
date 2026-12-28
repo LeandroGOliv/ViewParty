@@ -34,6 +34,7 @@ Nenhum segredo tem valor padrão, e o app não inicia com os valores do `.env.ex
 | `TURN_DOMAIN` | | Sim | `turn.viewparty.example.com` |
 | `ROOM_MAX_PARTICIPANTS` | Opcional | | Pessoas por sala. O padrão é 6 |
 | `ROOM_EXPIRY_SECONDS` | Opcional | | Quanto dura uma sala vazia. O padrão é 1800, ou 30 minutos |
+| `ROOM_MAX_SECONDS` | Opcional | | Quanto dura qualquer sala. O padrão é 14400, ou 4 horas. Vale para as salas criadas depois da mudança |
 | `LIVEKIT_API_URL` | Opcional | | Deixe vazia: só serve para testes |
 | `TURN_PRIVATE_PEERS` | | Opcional | Deixe vazia: só serve para testes |
 
