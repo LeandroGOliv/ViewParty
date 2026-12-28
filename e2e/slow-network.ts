@@ -40,6 +40,10 @@ export async function limitDownload(page: Page, bitsPerSecond: number) {
 
   await page.addInitScript(
     ([from, to]) => {
+      // LiveKit would find a way straight to the page, without the limit.
+      Object.defineProperty(RTCPeerConnection.prototype, "onicecandidate", {
+        set() {},
+      });
       const add: (
         this: RTCPeerConnection,
         candidate?: RTCIceCandidateInit | null,
@@ -50,10 +54,11 @@ export async function limitDownload(page: Page, bitsPerSecond: number) {
         const text = candidate?.candidate ?? "";
         if (text === "") return add.call(this, candidate);
         // Any other way to LiveKit would escape the limit.
-        if (!text.includes(` ${from} `)) return;
+        const address = ` ${text.split(" ")[4]} ${from} `;
+        if (!text.includes(address)) return;
         await add.call(this, {
           ...candidate,
-          candidate: text.replace(` ${from} `, ` ${to} `),
+          candidate: text.replace(address, ` 127.0.0.1 ${to} `),
         });
       };
     },

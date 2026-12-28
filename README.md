@@ -36,7 +36,7 @@ It uses ports 7880, 7881 and 7882 (UDP), only on this computer. If Docker is a p
 on Windows, download the Windows build of the version in
 [compose.yaml](compose.yaml) from the
 [LiveKit releases](https://github.com/livekit/livekit/releases) and run
-`livekit-server.exe --config infra/livekit.dev.yaml`.
+`livekit-server.exe --config infra/livekit.dev.yaml --node-ip 127.0.0.1`.
 
 ### Tests with real video
 
