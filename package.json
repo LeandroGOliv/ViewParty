@@ -23,6 +23,7 @@
     "production": "node scripts/production.mjs up",
     "production:stop": "node scripts/production.mjs down",
     "production:test": "node scripts/production.mjs test",
+    "production:check": "node scripts/check-production.mjs",
     "livekit": "docker compose up --detach --wait",
     "livekit:stop": "docker compose down"
   },

@@ -63,3 +63,149 @@ porque ele é criado só neste computador. A senha do grupo fica em `.production
 
 Os testes abrem vários navegadores escondidos e pesam no processador. O CI roda os mesmos
 testes em cada PR.
+
+## Primeira instalação
+
+Siga na ordem. Troque `example.com` pelo domínio real, que **não deve aparecer no repositório,
+nas issues nem nos PRs**.
+
+### 1. DNS, na Vercel
+
+Em **Domains > o domínio > DNS Records**, crie três registros do tipo `A` com o IP da VPS:
+
+| Name | Value |
+|---|---|
+| `viewparty` | IP da VPS |
+| `livekit.viewparty` | IP da VPS |
+| `turn.viewparty` | IP da VPS |
+
+### 2. LiveKit, no Coolify
+
+1. Crie um projeto `ViewParty` e, nele, um recurso do repositório do GitHub.
+2. Escolha **Docker Compose** em *Build Pack*, com o arquivo `/compose.livekit.yaml` e a
+   branch combinada.
+3. Em **Domains**, dê ao serviço `livekit` o endereço
+   `https://livekit.viewparty.example.com:7880`. O `:7880` é a porta interna: o endereço
+   público continua sem ela.
+4. Preencha as variáveis da tabela acima. Gere o segredo com `openssl rand -hex 32`.
+5. Em **Advanced**, troque *Auto deploy* para **Manual deployments only**.
+6. Clique em **Deploy**.
+
+### 3. App, no Coolify
+
+1. No mesmo projeto, crie outro recurso igual, com o arquivo `/compose.app.yaml`.
+2. Em **Domains**, dê ao serviço `app` o endereço `https://viewparty.example.com:3000`.
+3. Preencha as variáveis. A chave e o segredo são os mesmos do LiveKit.
+4. Troque *Auto deploy* para **Manual deployments only** e clique em **Deploy**.
+
+### 4. Firewall, na Hostinger
+
+No painel da VPS, em **Firewall**, libere só o que está abaixo e bloqueie o resto. Use esse
+firewall, e não o `ufw`: o Docker abre portas sem passar pelo `ufw`.
+
+| Porta | Protocolo |
+|---|---|
+| 22 | TCP |
+| 80 e 443 | TCP |
+| 7881 | TCP |
+| 7882 | UDP |
+
+**Antes de bloquear**, veja se outros projetos da VPS usam mais portas e se o painel do Coolify
+abre pelo próprio domínio. Se ele só abre em `http://IP:8000`, dê um domínio a ele primeiro, ou
+você perde o acesso ao painel.
+
+### 5. SSH e atualizações
+
+Na VPS, com uma chave SSH já funcionando. Mantenha a sessão atual aberta e teste o acesso em
+outra antes de sair, para não ficar trancado do lado de fora:
+
+```sh
+sudo tee /etc/ssh/sshd_config.d/00-only-keys.conf <<'FIM'
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PermitRootLogin prohibit-password
+FIM
+sudo sshd -t && sudo systemctl reload ssh
+sudo sshd -T | grep -i passwordauthentication   # deve mostrar "no"
+
+sudo apt install unattended-upgrades
+sudo dpkg-reconfigure --priority=low unattended-upgrades
+
+# Espaço para o vídeo que chega por UDP, recomendado pelo LiveKit
+echo 'net.core.rmem_max=5000000' | sudo tee /etc/sysctl.d/90-livekit.conf
+sudo sysctl --system
+```
+
+### 6. Conferir
+
+Do seu computador, fora da VPS:
+
+```sh
+pnpm production:check viewparty.example.com
+```
+
+Ele confere certificados, app, LiveKit e portas. O que só dá para testar com pessoas:
+
+- Duas redes diferentes, como Wi-Fi e 4G, transmitindo e assistindo.
+- Uma rede que bloqueia UDP. Para simular no Windows, em um PowerShell de administrador:
+
+  ```powershell
+  New-NetFirewallRule -DisplayName "ViewParty sem UDP" -Direction Outbound -Protocol UDP -RemotePort 7882 -Action Block
+  # entre em uma sala e assista a uma tela; depois:
+  Remove-NetFirewallRule -DisplayName "ViewParty sem UDP"
+  ```
+
+## Publicar uma versão
+
+- **App:** no Coolify, abra o recurso do app e clique em **Redeploy**.
+- **LiveKit:** antes, confira se há salas em uso com `lk room list` (abaixo). Publicar encerra
+  todas.
+
+## Voltar à versão anterior
+
+1. No GitHub, copie o código do último commit que funcionava.
+2. No Coolify, no recurso do app, em **Git Source**, cole em *Commit SHA* e clique em
+   **Redeploy**.
+3. Depois da correção, volte o campo para `HEAD`. Sem isso, as próximas versões não entram.
+
+## Logs
+
+No Coolify, em **Logs** de cada recurso. Eles não guardam senhas, tokens nem códigos de sala.
+Cada serviço mantém até 30 MB.
+
+## Trocar segredos
+
+- **Senha do grupo:** mude `GROUP_PASSWORD` no app e publique. Quem tinha a antiga salva no
+  navegador precisa digitar a nova. As salas abertas continuam.
+- **Chave do LiveKit:** mude `LIVEKIT_API_KEY` e `LIVEKIT_API_SECRET` nas duas partes, com os
+  mesmos valores, e publique as duas. As salas são encerradas.
+
+## Remover alguém ou encerrar uma sala
+
+O LiveKit tem uma ferramenta para isso, a `lk`. Na VPS, por SSH, cole uma vez no fim do
+`~/.bashrc` e abra outra sessão. Ela lê as chaves do próprio LiveKit, então nenhum segredo é
+digitado:
+
+```sh
+lk() {
+  local id keys
+  id=$(docker ps -q --filter ancestor=livekit/livekit-server:v1.14.1 | head -1)
+  keys=$(docker exec "$id" printenv LIVEKIT_KEYS)
+  LIVEKIT_API_KEY="${keys%%: *}" LIVEKIT_API_SECRET="${keys##*: }" \
+    docker run --rm --network "container:$id" -e LIVEKIT_API_KEY -e LIVEKIT_API_SECRET \
+    -e LIVEKIT_URL=http://127.0.0.1:7880 livekit/livekit-cli:v3.0.2 --legacy-auth --yes "$@"
+}
+```
+
+```sh
+lk room list                                   # salas abertas e quantas pessoas há em cada uma
+lk room participants list --json NOME_DA_SALA  # quem está nela: "name" é o apelido
+lk room participants remove --room NOME_DA_SALA --identity IDENTIDADE
+lk room delete NOME_DA_SALA                    # encerra a sala para todos
+```
+
+O nome da sala é um código interno, diferente do que aparece no link.
+
+**Quem foi removido e ainda tem o link consegue entrar de novo.** Se a pessoa não deveria ter o
+acesso, encerre a sala, crie outra e mande o novo link só para quem deve entrar. Se ela também
+souber a senha do grupo, troque a senha.
