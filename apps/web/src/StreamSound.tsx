@@ -3,13 +3,21 @@ import { useEffect, useRef, useState } from "react";
 import styles from "./StreamSound.module.css";
 import { Button } from "./ui/Button.tsx";
 
-type Props = { track: Track | undefined; nickname: string };
+type Props = {
+  track: Track | undefined;
+  nickname: string;
+  onStage: boolean;
+};
 
-/** Plays the sound of one stream, at a volume that is only this person's. */
-export function StreamSound({ track, nickname }: Props) {
+/**
+ * Plays the sound of one stream, at a volume that is only this person's. Only the stage
+ * is heard, until the person turns the sound of this stream on or off.
+ */
+export function StreamSound({ track, nickname, onStage }: Props) {
   const audio = useRef<HTMLAudioElement>(null);
   const [volume, setVolume] = useState(100);
-  const [muted, setMuted] = useState(false);
+  const [chosen, setChosen] = useState<"on" | "off">();
+  const muted = chosen ? chosen === "off" : !onStage;
 
   useEffect(() => {
     const element = audio.current;
@@ -21,18 +29,29 @@ export function StreamSound({ track, nickname }: Props) {
   }, [track]);
 
   useEffect(() => {
-    if (!audio.current) return;
-    audio.current.volume = volume / 100;
-    audio.current.muted = muted;
-  }, [volume, muted]);
+    if (audio.current) audio.current.volume = volume / 100;
+  }, [volume]);
+
+  // Comes after attaching, which turns the sound on.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: each track is attached again.
+  useEffect(() => {
+    if (audio.current) audio.current.muted = muted;
+  }, [track, muted]);
 
   return (
     <div className={styles.sound}>
       {/* biome-ignore lint/a11y/useMediaCaption: live sound has no captions. */}
-      <audio ref={audio} autoPlay />
+      <audio
+        ref={audio}
+        autoPlay
+        // LiveKit turns every sound on when the browser allows it to play.
+        onVolumeChange={({ currentTarget }) => {
+          if (currentTarget.muted !== muted) currentTarget.muted = muted;
+        }}
+      />
       <Button
         aria-label={`${muted ? "Ativar som de" : "Silenciar"} ${nickname}`}
-        onClick={() => setMuted(!muted)}
+        onClick={() => setChosen(muted ? "on" : "off")}
       >
         {muted ? "Ativar som" : "Silenciar"}
       </Button>
