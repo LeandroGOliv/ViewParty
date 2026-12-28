@@ -1,54 +1,56 @@
-# Measuring the codecs of a screen
+# Medir os codecs da tela
 
-Compares VP8, H.264, VP9 and AV1 at 1080p60 while a game runs on the computer that
-shares. It needs Windows or Linux with Google Chrome installed and LiveKit running
-(`pnpm livekit`). The use of the graphics card is only read from NVIDIA cards.
+Compara VP8, H.264, VP9 e AV1 em 1080p60 enquanto um jogo roda no computador de quem
+compartilha. Precisa de Windows ou Linux com o Google Chrome instalado e do LiveKit
+rodando (`pnpm livekit`). O uso da placa de vídeo só é lido em placas NVIDIA.
 
-## Before
+## Antes de começar
 
-- Close everything else, and leave the computer alone until it ends.
-- The main screen must be 1920×1080 at 100% scale, or the scene is resized.
+- Feche todo o resto e não use o computador até terminar.
+- A tela principal precisa estar em 1920×1080 com escala de 100%. Caso contrário, a cena
+  é redimensionada.
 
-## With the scene of the project
+## Com a cena do projeto
 
 ```sh
 MEASURE_MODE=scene pnpm measure
 ```
 
-It takes about 15 minutes, without sound: three rounds of 20 measured seconds for each codec, and for the
-scene alone. The scene (`e2e/measure/scene.html`) uses the graphics card as much as it
-can and four threads of the processor. Every picture has its number drawn on it, so the
-measurement knows which pictures arrived and how close they are to the original.
+Leva cerca de 15 minutos, sem som: três rodadas de 20 segundos medidos para cada codec e
+para a cena sozinha. A cena (`e2e/measure/scene.html`) usa a placa de vídeo ao máximo e
+quatro threads do processador. Cada quadro tem o próprio número desenhado nele. Assim, a
+medição sabe quais quadros chegaram e o quanto se parecem com o original.
 
-## With a real game
+## Com um jogo real
 
-Open the game at 1920×1080 in borderless window mode, without a limit of frames per
-second, in a place that can be repeated. Then:
+Abra o jogo em 1920×1080, em janela sem bordas, sem limite de quadros por segundo e em um
+ponto que dê para repetir. Depois:
 
 ```sh
 MEASURE_MODE=game pnpm measure
 ```
 
-Go back to the game and repeat the same path in each run. Read the frames per second in
-the counter of the game or of the graphics card: the measurement does not see them. The
-sharpness is then the one that the browser tells, where it does.
+Volte ao jogo e repita o mesmo trajeto em cada medição. Leia os quadros por segundo no
+contador do jogo ou da placa de vídeo, porque a medição não os enxerga. Nesse modo, a
+nitidez é a que o navegador informa, quando ele informa.
 
-## Other options
+## Outras opções
 
-- Without `MEASURE_MODE` it is a rehearsal: nothing appears on the screen, and the numbers
-  only show that the measurement works.
-- `MEASURE_LIMIT=120` limits the pictures per second of the scene, as many games do.
-- `MEASURE_CODECS=none,av1`, `MEASURE_ROUNDS=1` and `MEASURE_SECONDS=10` make it shorter.
+- Sem `MEASURE_MODE`, é um ensaio: nada aparece na tela, e os números só mostram que a
+  medição funciona.
+- `MEASURE_LIMIT=120` limita os quadros por segundo da cena, como muitos jogos fazem.
+- `MEASURE_CODECS=none,av1`, `MEASURE_ROUNDS=1` e `MEASURE_SECONDS=10` encurtam a medição.
 
-In PowerShell, set a variable before the command: `$env:MEASURE_MODE = "scene"`.
+No PowerShell, defina a variável antes do comando: `$env:MEASURE_MODE = "scene"`.
 
-The results go to `e2e/measure/results`, which is not committed, and a summary is printed.
+Os resultados vão para `e2e/measure/results`, que não entra nos commits, e um resumo
+aparece no terminal.
 
-The numbers that chose the current codec are in
-[ADR 11](adr/0011-screen-codec.md).
+Os números que definiram o codec atual estão no [ADR 11](adr/0011-screen-codec.md), em
+inglês.
 
-## Looking at a normal session
+## Acompanhar uma sessão normal
 
-Press `D` in a room to see the numbers of every video. To share with another codec, run
-`localStorage.setItem("viewparty:codec", "av1")` in the console of the browser before
-sharing, and `localStorage.removeItem("viewparty:codec")` to go back.
+Aperte `D` em uma sala para ver os números de cada vídeo. Para compartilhar com outro
+codec, rode `localStorage.setItem("viewparty:codec", "av1")` no console do navegador antes
+de compartilhar. Para voltar ao padrão, rode `localStorage.removeItem("viewparty:codec")`.

@@ -68,8 +68,10 @@ Run from the root:
 
 ## Languages
 
-- English: code, commits, this file, skills, agents and technical documentation.
-- Portuguese: interface, issues and PRs.
+- English: code, commits, this file, skills, agents, ADRs and other technical
+  documentation.
+- Portuguese (Brazil): interface, issues, PRs, and the guides that the repository owner
+  reads and follows, which are the files directly in `docs/`.
 
 ## Backlog
 
