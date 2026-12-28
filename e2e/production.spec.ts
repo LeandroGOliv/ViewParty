@@ -77,7 +77,7 @@ test("@production video arrives through TURN alone, over TLS on the port of the 
 
   const ways = await bia.evaluate(async () => {
     const connections: RTCPeerConnection[] = Reflect.get(window, "connections");
-    const found: string[] = [];
+    const found: (string | undefined)[] = [];
     for (const connection of connections) {
       const stats = await connection.getStats();
       for (const report of stats.values()) {
@@ -86,13 +86,15 @@ test("@production video arrives through TURN alone, over TLS on the port of the 
         }
         const pair = stats.get(report.selectedCandidatePairId);
         const local = stats.get(pair?.localCandidateId);
-        found.push(`${local?.candidateType} ${local?.relayProtocol}`);
+        // Only what goes through TURN has it. The type of the candidate does not tell: the
+        // network of Docker changes the address on the way, and it stops being "relay".
+        found.push(local?.relayProtocol);
       }
     }
     return found;
   });
   expect(ways.length).toBeGreaterThan(0);
-  expect(new Set(ways)).toEqual(new Set(["relay tls"]));
+  expect(new Set(ways)).toEqual(new Set(["tls"]));
 });
 
 test("@production nobody runs as root, except the proxy, which Coolify brings", () => {
@@ -146,13 +148,19 @@ test("@production the services come back by themselves after a failure", async (
     .toBe(201);
 });
 
-test("@production the logs keep no password, token or room code", async () => {
+test("@production the logs keep no password, token or room code", async ({
+  browser,
+}) => {
+  // The room of this test is enough when it runs alone.
+  const code = await createRoom();
+  codes.push(code);
+  await join(browser, code, "Ana");
+
   const logs = ["app", "livekit", "proxy"]
     .map((service) => docker("logs", containerOf(service)))
     .join("\n");
 
   expect(logs).not.toBe("");
-  expect(codes.length).toBeGreaterThan(1);
   for (const secret of [
     PASSWORD,
     process.env.LIVEKIT_API_SECRET ?? "",
