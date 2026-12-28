@@ -1,6 +1,7 @@
 import type { Room } from "livekit-client";
 import { useEffect, useRef } from "react";
 import { CameraControls } from "./CameraControls.tsx";
+import { Diagnostics } from "./Diagnostics.tsx";
 import { Invite } from "./Invite.tsx";
 import { People } from "./People.tsx";
 import styles from "./RoomView.module.css";
@@ -43,7 +44,10 @@ export function RoomView({ room, code, onLeave }: Props) {
         </Button>
       )}
       {onAir ? (
-        <Streams streams={streams} />
+        <>
+          <Streams streams={streams} />
+          <Diagnostics streams={streams} />
+        </>
       ) : (
         <section className={styles.empty}>
           <h1 ref={heading} tabIndex={-1} className={styles.title}>

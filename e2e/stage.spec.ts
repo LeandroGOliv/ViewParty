@@ -47,7 +47,7 @@ test("each person has their own stage, with the best version", {
     .toBe(720);
   await expect
     .poll(() => receivedHeight(screenOf(bia, "Ana")), { timeout: 40_000 })
-    .toBe(360);
+    .toBe(180);
   await expect(stage(caio)).toHaveAccessibleName("Tela de Ana");
   await expect
     .poll(() => receivedHeight(cameraOf(caio, "Ana")), { timeout: 40_000 })

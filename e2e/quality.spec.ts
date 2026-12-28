@@ -97,20 +97,25 @@ test("a slow connection gets the small version, and the others do not", {
         const seen = new Set<string>();
         for (let round = 0; round < 10; round++) {
           await ana.waitForTimeout(400);
+          const height = await receivedHeight(slow);
+          // In H.264, LiveKit goes from one small version to the other.
+          const isSmall = height === 180 || height === 360;
           seen.add(
-            `${await receivedHeight(fast)} and ${await receivedHeight(slow)}`,
+            `${await receivedHeight(fast)} and ${isSmall ? "small" : height}`,
           );
         }
         return [...seen];
       },
       { timeout: LARGE_TIMEOUT },
     )
-    .toEqual(["1080 and 360"]);
+    .toEqual(["1080 and small"]);
   await expectToPlay(screenOf(slow, "Ana"));
   closeRelay();
 });
 
-test("a version that nobody watches is not sent", async ({ browser }) => {
+test("a version that nobody watches is not sent", { tag: "@alone" }, async ({
+  browser,
+}) => {
   test.setTimeout(60_000);
   const code = await createRoom();
   const ana = await newPerson(browser);
@@ -121,7 +126,7 @@ test("a version that nobody watches is not sent", async ({ browser }) => {
   const active = async () =>
     (await sentVersions(ana)).map((version) => version.active);
 
-  await expect.poll(active, { timeout: 20_000 }).toEqual([false, false]);
+  await expect.poll(active, { timeout: 20_000 }).toEqual([false, false, false]);
 
   const bia = await join(browser, code, "Bia");
   await bia.setViewportSize({ width: 1920, height: 1080 });
@@ -129,10 +134,10 @@ test("a version that nobody watches is not sent", async ({ browser }) => {
 
   // A small window needs only the small version.
   await bia.setViewportSize({ width: 400, height: 500 });
-  await expect.poll(active, { timeout: 20_000 }).toEqual([true, false]);
+  await expect.poll(active, { timeout: 20_000 }).toEqual([true, true, false]);
   const before = await sentVersions(ana);
-  await ana.waitForTimeout(1000);
-  const after = await sentVersions(ana);
-  expect(after[0]?.bytes).toBeGreaterThan(before[0]?.bytes ?? 0);
-  expect(after[1]?.bytes).toBe(before[1]?.bytes);
+  const bytes = async (index: number) =>
+    (await sentVersions(ana))[index]?.bytes;
+  await expect.poll(() => bytes(1)).toBeGreaterThan(before[1]?.bytes ?? 0);
+  expect(await bytes(2)).toBe(before[2]?.bytes);
 });

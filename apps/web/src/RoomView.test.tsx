@@ -730,3 +730,47 @@ it("does not offer full screen where the browser has none", () => {
   fireEvent.keyDown(document.body, { key: "f" });
   expect(screen.queryByRole("button", { name: /tela cheia/i })).toBeNull();
 });
+
+it("shows the numbers of each video to who presses D", async () => {
+  vi.useFakeTimers();
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  const { add, emit, publish } = setup();
+  const track = createFakeTrack();
+  track.getRTCStatsReport.mockResolvedValue(
+    new Map<string, object>([
+      ["c", { id: "c", type: "codec", mimeType: "video/VP9" }],
+      [
+        "r",
+        {
+          id: "r",
+          type: "inbound-rtp",
+          kind: "video",
+          codecId: "c",
+          frameWidth: 1920,
+          frameHeight: 1080,
+          framesPerSecond: 57,
+          decoderImplementation: "FFmpeg",
+        },
+      ],
+    ]),
+  );
+  act(() => {
+    add("bia", "Bia");
+    publish("bia", Track.Source.ScreenShare, track);
+    emit(RoomEvent.TrackSubscribed);
+  });
+  const table = () => screen.queryByRole("table", { name: "Diagnóstico" });
+  expect(table()).toBeNull();
+  expect(track.getRTCStatsReport).not.toHaveBeenCalled();
+
+  fireEvent.keyDown(document.body, { key: "d" });
+  await act(async () => vi.advanceTimersByTime(1000));
+  expect(table()?.textContent).toMatch(
+    /Tela de Bia.*Recebendo.*VP9.*1920×1080.*57.*FFmpeg/,
+  );
+
+  fireEvent.keyDown(document.body, { key: "d" });
+  expect(table()).toBeNull();
+});
