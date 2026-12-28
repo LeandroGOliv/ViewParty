@@ -21,4 +21,6 @@ Use these terms in code, tests and documents.
   its audio when available. It is not the webcam.
 - **Stage:** the large area of the room that highlights a stream. Each participant
   has their own; it is not synchronized.
+- **Floating window:** the small window of the browser (picture-in-picture) that shows one stream
+  over the other programs.
 - **Thumbnail:** the small version of a stream that is not on the stage.
