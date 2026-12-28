@@ -35,6 +35,8 @@ jobs:
       - run: LIVEKIT_NODE_IP=$(hostname -I | cut -d' ' -f1) LIVEKIT_MEDIA_BIND=0.0.0.0 pnpm livekit
       - run: pnpm test:integration
       - run: pnpm --filter @viewparty/e2e exec playwright install --with-deps --only-shell chromium firefox webkit
+      # Firefox needs somewhere to play the sound. This is an output that nobody hears.
+      - run: sudo apt-get install --yes pulseaudio && pulseaudio --start --exit-idle-time=-1
       - run: pnpm test:e2e
       - name: LiveKit logs
         if: failure()
