@@ -13,6 +13,8 @@ Run from the root:
 - `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm build`: all must pass before a PR
 - `pnpm livekit`: start LiveKit in Docker (`pnpm livekit:stop` to stop)
 - `pnpm test:integration`, `pnpm test:e2e`: need LiveKit running; CI requires them too
+- `pnpm production`, `pnpm production:test`: the production setup on this computer, and the
+  end-to-end tests against it. See [docs/production.md](docs/production.md)
 - `pnpm check`: typecheck, lint and tests. A Git hook runs it before each push
 - `pnpm measure`: compare video codecs. It takes over the screen, except in a rehearsal
 - `pnpm format`: fix formatting and safe lint problems
@@ -28,6 +30,10 @@ Run from the root:
   not depend on Node's global types. `apps/web/tsconfig.browser.json` enforces this.
 - `apps/server/src/livekit.ts`: the only code that administers LiveKit and
   issues tokens.
+- `apps/server/src/site.ts`: delivers the built web app in production.
+- `compose.app.yaml` and `compose.livekit.yaml`: production, deployed separately so that a
+  new app does not close the rooms. `infra/production.local.yaml` is only for trying it.
+- LiveKit knows a room by a hash of its code. Never send the code to it, or to a log.
 - `apps/web/src/session.ts`: enters a room. LiveKit does not tell the browser why it
   refuses someone, so the reason is asked to the server.
 - `apps/web/src/route.ts`: the only two addresses, `/` and `/s/<room code>`.

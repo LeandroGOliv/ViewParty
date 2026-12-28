@@ -30,6 +30,8 @@ test("each person has their own stage, with the best version", {
   test.setTimeout(120_000);
   const code = await createRoom();
   const ana = await join(browser, code, "Ana");
+  // The order of arrival has whole seconds, and Ana has to come before the others.
+  await ana.waitForTimeout(1000);
   const bia = await join(browser, code, "Bia");
   const caio = await join(browser, code, "Caio");
   for (const page of [bia, caio]) {

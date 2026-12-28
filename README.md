@@ -5,7 +5,8 @@ sends the link, and the others join with a nickname. There are no accounts, and 
 disappear after everyone leaves.
 
 **Status:** early development. Friends can join a room, share screens with sound,
-turn on webcams and choose what is on the stage. The production setup is not built yet. See the
+turn on webcams and choose what is on the stage. See [Produção](docs/production.md) for the
+production setup, in Portuguese, and the
 [issues](https://github.com/LeandroGOliv/ViewParty/issues) for what comes next.
 
 ## Running locally
@@ -77,6 +78,8 @@ uses the player of the system. See [Testing on a phone](docs/phone.md).
 | `pnpm test` | Runs the unit tests |
 | `pnpm test:integration` | Tests the server against LiveKit |
 | `pnpm test:e2e` | Tests the app, and video between two browsers |
+| `pnpm production` | Runs the production setup on this computer |
+| `pnpm production:test` | Tests the app against that setup |
 | `pnpm check` | Runs typecheck, lint and unit tests |
 
 `pnpm install` also installs a Git hook that runs `pnpm check` before each push.
