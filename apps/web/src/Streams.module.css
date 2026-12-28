@@ -1,0 +1,55 @@
+.streams {
+  flex: 1;
+  min-height: 0;
+  container-type: size;
+}
+
+/* The stage fills the height, and the thumbnails beside it scroll. */
+.grid {
+  display: grid;
+  grid-template-rows: repeat(var(--rows), max-content) 1fr;
+  grid-template-columns: minmax(0, 1fr);
+  column-gap: var(--space-4);
+  height: 100%;
+  overflow-y: auto;
+}
+
+.grid[data-columns="1"] {
+  grid-template-columns: minmax(0, 1fr) clamp(12rem, 21vw, 18rem);
+}
+
+.grid[data-columns="2"] {
+  grid-template-columns: minmax(0, 1fr) repeat(2, clamp(9rem, 14vw, 14rem));
+}
+
+.streams:fullscreen {
+  background: #000;
+}
+
+.streams:fullscreen .grid {
+  display: block;
+}
+
+.idle {
+  cursor: none;
+}
+
+/* On a phone the stage comes first, and the page scrolls. */
+@media (max-width: 40rem) {
+  .streams:not(:fullscreen) {
+    flex: none;
+    container-type: inline-size;
+  }
+
+  .streams:not(:fullscreen) .grid {
+    grid-template-rows: auto;
+    height: auto;
+    overflow: visible;
+  }
+
+  .grid[data-columns="1"],
+  .grid[data-columns="2"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--space-3);
+  }
+}

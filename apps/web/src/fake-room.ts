@@ -1,5 +1,10 @@
 // A LiveKit room for unit tests: it only keeps state and emits events.
-import type { Room, RoomEvent, Track } from "livekit-client";
+import {
+  type Room,
+  type RoomEvent,
+  type Track,
+  VideoQuality,
+} from "livekit-client";
 import { vi } from "vitest";
 
 type Listener = (...args: unknown[]) => void;
@@ -67,8 +72,22 @@ export function createFakeRoom(nickname = "Ana") {
     ) {
       const participant =
         identity === "me" ? me : remoteParticipants.get(identity);
-      participant?.publications.set(source, { track, isMuted });
-      return () => participant?.publications.delete(source);
+      // As in LiveKit, each of the two requests cancels the other.
+      let asked: "any" | "small" = "any";
+      participant?.publications.set(source, {
+        track,
+        isMuted,
+        setVideoQuality: (quality: VideoQuality) => {
+          if (quality !== VideoQuality.LOW) throw new Error("not a version");
+          asked = "small";
+        },
+        setVideoDimensions: () => {
+          asked = "any";
+        },
+      });
+      return Object.assign(() => participant?.publications.delete(source), {
+        askedSize: () => asked,
+      });
     },
     remove(identity: string) {
       remoteParticipants.delete(identity);

@@ -4,8 +4,8 @@ Browser app for sharing screens and webcams between friends. Someone creates a r
 sends the link, and the others join with a nickname. There are no accounts, and rooms
 disappear after everyone leaves.
 
-**Status:** early development. Friends can join a room, share screens with sound
-and turn on webcams. The stage, full screen and production setup are not built yet. See the
+**Status:** early development. Friends can join a room, share screens with sound,
+turn on webcams and choose what is on the stage. The production setup is not built yet. See the
 [issues](https://github.com/LeandroGOliv/ViewParty/issues) for what comes next.
 
 ## Running locally

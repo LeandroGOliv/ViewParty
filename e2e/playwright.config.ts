@@ -7,7 +7,7 @@ const SERVER_PORT = 3001;
 
 process.loadEnvFile(fileURLToPath(new URL("../.env.example", import.meta.url)));
 
-const MEASURES_NETWORK = /@network/;
+const RUNS_ALONE = /@alone/;
 
 const chromium = {
   ...devices["Desktop Chrome"],
@@ -33,13 +33,16 @@ export default defineConfig({
   use: {
     baseURL: `http://localhost:${PORT}`,
     trace: "retain-on-failure",
+    // Without it, looking for something that is missing takes the whole time of the test.
+    actionTimeout: 15_000,
   },
   projects: [
-    { name: "chromium", grepInvert: MEASURES_NETWORK, use: chromium },
+    { name: "chromium", grepInvert: RUNS_ALONE, use: chromium },
     {
-      // After the others and one at a time: browsers underestimate the network on a busy computer.
-      name: "network",
-      grep: MEASURES_NETWORK,
+      // After the others and one at a time. Many videos at once leave none for the other
+      // tests, and browsers underestimate the network on a busy computer.
+      name: "alone",
+      grep: RUNS_ALONE,
       dependencies: ["chromium"],
       workers: 1,
       use: chromium,
