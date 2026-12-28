@@ -366,12 +366,60 @@ it("plays each screen with its own volume", () => {
   expect(soundOf("Bia").volume).toBeCloseTo(0.3);
   expect(soundOf("Caio").volume).toBe(1);
 
-  fireEvent.click(screen.getByRole("button", { name: "Silenciar Caio" }));
-  expect(soundOf("Caio").muted).toBe(true);
+  fireEvent.click(screen.getByRole("button", { name: "Silenciar Bia" }));
+  expect(soundOf("Bia").muted).toBe(true);
+  fireEvent.click(screen.getByRole("button", { name: "Ativar som de Bia" }));
   expect(soundOf("Bia").muted).toBe(false);
+});
 
+/** Who is heard, among the ones that share a screen with sound. */
+const heard = (...nicknames: string[]) =>
+  nicknames.filter((nickname) => !soundOf(nickname).muted);
+
+it("plays only the sound of the stage", () => {
+  shareWithSound(setup(), "Bia", "Caio", "Davi");
+  expect(heard("Bia", "Caio", "Davi")).toEqual(["Bia"]);
+
+  fireEvent.keyDown(document.body, { key: "2" });
+  expect(heard("Bia", "Caio", "Davi")).toEqual(["Caio"]);
+});
+
+it("keeps the sound that the person turned on or off when the stage changes", () => {
+  shareWithSound(setup(), "Bia", "Caio", "Davi");
+  fireEvent.click(screen.getByRole("button", { name: "Silenciar Bia" }));
   fireEvent.click(screen.getByRole("button", { name: "Ativar som de Caio" }));
-  expect(soundOf("Caio").muted).toBe(false);
+  expect(heard("Bia", "Caio", "Davi")).toEqual(["Caio"]);
+
+  fireEvent.keyDown(document.body, { key: "3" });
+  expect(heard("Bia", "Caio", "Davi")).toEqual(["Caio", "Davi"]);
+  fireEvent.keyDown(document.body, { key: "1" });
+  expect(heard("Bia", "Caio", "Davi")).toEqual(["Caio"]);
+});
+
+it("stays silent when LiveKit turns every sound on", () => {
+  shareWithSound(setup(), "Bia", "Caio");
+
+  // As it does when the person allows the sound, or comes back to the page on an iPhone.
+  soundOf("Caio").muted = false;
+  fireEvent.volumeChange(soundOf("Caio"));
+  expect(heard("Bia", "Caio")).toEqual(["Bia"]);
+});
+
+it("stays silent when the sound arrives again", () => {
+  const fake = setup();
+  shareWithSound(fake, "Bia", "Caio");
+  const again = createFakeTrack();
+  again.attach.mockImplementation((element: HTMLMediaElement) => {
+    element.muted = false;
+    return element;
+  });
+
+  act(() => {
+    fake.publish("Caio", Track.Source.ScreenShareAudio, again);
+    fake.emit(RoomEvent.TrackSubscribed);
+  });
+  expect(again.attach).toHaveBeenCalled();
+  expect(heard("Bia", "Caio")).toEqual(["Bia"]);
 });
 
 it("says that a screen has no sound", () => {

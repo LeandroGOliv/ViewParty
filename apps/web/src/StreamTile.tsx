@@ -85,7 +85,11 @@ export function StreamTile({
         <div className={styles.actions}>
           {!isCamera &&
             (stream.hasSound && !isMe ? (
-              <StreamSound track={stream.sound} nickname={nickname} />
+              <StreamSound
+                track={stream.sound}
+                nickname={nickname}
+                onStage={!isThumbnail}
+              />
             ) : (
               <span className={styles.kind}>
                 {stream.hasSound ? "Com som" : "Sem som"}
