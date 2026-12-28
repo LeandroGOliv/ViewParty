@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import {
   createRoom,
   enter,
@@ -8,6 +8,7 @@ import {
   people,
   screenOf,
   share,
+  test,
 } from "./app.ts";
 
 const CODEC = "h264";

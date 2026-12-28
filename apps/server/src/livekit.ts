@@ -10,13 +10,12 @@ import type { LiveKitConfig, RoomLimits } from "./config.ts";
 const TOKEN_TTL_SECONDS = 5 * 60;
 
 export function createLiveKit(
-  { url, apiKey, apiSecret }: LiveKitConfig,
+  { url, apiUrl, apiKey, apiSecret }: LiveKitConfig,
   { maxParticipants, expirySeconds }: RoomLimits,
 ): Rooms {
-  // Browsers use the WebSocket address. The administration API is on the same
-  // host and port, over HTTP.
+  // The administration API is on the same host and port as the WebSocket, over HTTP.
   const rooms = new RoomServiceClient(
-    url.replace(/^ws/, "http"),
+    apiUrl.replace(/^ws/, "http"),
     apiKey,
     apiSecret,
   );

@@ -1,5 +1,5 @@
-import { expect, type Page, test } from "@playwright/test";
-import { createRoom, enter, newPerson, people } from "./app.ts";
+import { expect, type Page } from "@playwright/test";
+import { createRoom, enter, newPerson, people, test } from "./app.ts";
 
 const title = (page: Page) => page.getByRole("heading", { level: 1 });
 

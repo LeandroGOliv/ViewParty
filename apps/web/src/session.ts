@@ -1,13 +1,16 @@
-import { Room } from "livekit-client";
+import { isBrowserSupported, Room } from "livekit-client";
 import { checkRoom, type Refusal, requestAccess } from "./api.ts";
 
-export type EnterResult = { status: "entered"; room: Room } | Refusal;
+export type EnterResult =
+  { status: "entered"; room: Room } | Refusal | { status: "unsupported" };
 
 export async function enterRoom(
   code: string,
   nickname: string,
   seat: string,
 ): Promise<EnterResult> {
+  if (!isBrowserSupported()) return { status: "unsupported" };
+
   const access = await requestAccess(code, nickname, seat);
   if (access.status !== "allowed") return access;
 

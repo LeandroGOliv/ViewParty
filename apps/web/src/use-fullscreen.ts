@@ -1,5 +1,7 @@
 import { type RefObject, useEffect, useState } from "react";
 
+type IPhoneVideo = HTMLVideoElement & { webkitEnterFullscreen(): void };
+
 const IDLE_MS = 3000;
 
 export type Fullscreen = {
@@ -29,7 +31,18 @@ export function useFullscreen(target: RefObject<Element | null>): Fullscreen {
     change?.catch(console.error);
   }
 
-  return { active, toggle: document.fullscreenEnabled ? toggle : undefined };
+  if (document.fullscreenEnabled) return { active, toggle };
+  // An iPhone only does it with a video, and shows its own controls over it.
+  if (!("webkitEnterFullscreen" in HTMLVideoElement.prototype)) {
+    return { active, toggle: undefined };
+  }
+  return {
+    active,
+    toggle: () =>
+      target.current
+        ?.querySelector<IPhoneVideo>('[aria-current="true"] video')
+        ?.webkitEnterFullscreen(),
+  };
 }
 
 /** True after some time without moving the mouse, touching or typing. */

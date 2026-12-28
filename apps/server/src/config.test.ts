@@ -28,8 +28,22 @@ const liveKitEnv = {
 it("reads the LiveKit configuration", () => {
   expect(readLiveKitConfig(liveKitEnv)).toEqual({
     url: "ws://localhost:7880",
+    apiUrl: "ws://localhost:7880",
     apiKey: "key",
     apiSecret: "secret",
+  });
+});
+
+it("reads another address for the server itself, if there is one", () => {
+  expect(
+    readLiveKitConfig({
+      ...liveKitEnv,
+      LIVEKIT_URL: "wss://192.168.0.10:5173/livekit",
+      LIVEKIT_API_URL: "ws://localhost:7880",
+    }),
+  ).toMatchObject({
+    url: "wss://192.168.0.10:5173/livekit",
+    apiUrl: "ws://localhost:7880",
   });
 });
 

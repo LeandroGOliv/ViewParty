@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import {
   type Browser,
+  test as base,
   expect,
   type Locator,
   type Page,
@@ -11,6 +12,20 @@ import {
   readRoomLimits,
 } from "@viewparty/server/config";
 import { createLiveKit } from "@viewparty/server/livekit";
+
+/**
+ * The browser is the same in many tests, and Playwright closes only the pages that it opened.
+ * The others would go on with their videos, and leave less of the computer for the next test.
+ */
+export const test = base.extend<{ closePeople: undefined }>({
+  closePeople: [
+    async ({ browser }, use) => {
+      await use(undefined);
+      await Promise.all(browser.contexts().map((context) => context.close()));
+    },
+    { auto: true },
+  ],
+});
 
 /** Creates a room directly, so that a test can choose its limits. */
 export async function createRoom(limits: Partial<RoomLimits> = {}) {
@@ -58,12 +73,12 @@ export const cameraOf = (page: Page, nickname: string) =>
 /** Decoding must start and go on, not stop at the first frames. */
 export async function expectToPlay(stream: Locator) {
   const countFrames = () =>
-    stream
-      .locator("video")
-      .evaluate(
-        (element: HTMLVideoElement) =>
-          element.getVideoPlaybackQuality().totalVideoFrames,
-      );
+    stream.locator("video").evaluate(
+      // Firefox does not count the frames of a call in the standard way.
+      (element: HTMLVideoElement & { mozPaintedFrames?: number }) =>
+        element.mozPaintedFrames ??
+        element.getVideoPlaybackQuality().totalVideoFrames,
+    );
   await expect.poll(countFrames, { timeout: 20_000 }).toBeGreaterThan(0);
   const before = await countFrames();
   await expect
@@ -118,4 +133,26 @@ export const sentVersions = (page: Page) =>
       }
     }
     return versions;
+  });
+
+export const soundOf = (page: Page, nickname: string) =>
+  screenOf(page, nickname).locator("audio");
+
+/** The loudest sample that arrives in a moment, before the volume is applied. */
+export const loudness = (page: Page, nickname: string) =>
+  soundOf(page, nickname).evaluate(async (element: HTMLAudioElement) => {
+    const context = new AudioContext();
+    const analyser = context.createAnalyser();
+    context
+      .createMediaStreamSource(element.srcObject as MediaStream)
+      .connect(analyser);
+    const samples = new Float32Array(analyser.fftSize);
+    let loudest = 0;
+    for (let round = 0; round < 60; round++) {
+      await new Promise((resolve) => setTimeout(resolve, 25));
+      analyser.getFloatTimeDomainData(samples);
+      loudest = Math.max(loudest, ...samples);
+    }
+    await context.close();
+    return loudest;
   });

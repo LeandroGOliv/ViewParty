@@ -30,8 +30,14 @@
   text-align: center;
 }
 
+.warnings {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+}
+
 /* On a phone the page scrolls, instead of squeezing the videos. */
-@media (max-width: 40rem) {
+@media (max-width: 40rem) and (orientation: portrait) {
   .room {
     height: auto;
     min-height: 100dvh;
@@ -48,4 +54,43 @@
   align-items: center;
   justify-content: center;
   gap: var(--space-3);
+}
+
+/* A phone on its side: the picture and the controls first, and the rest below. */
+@media (max-height: 30rem) and (orientation: landscape) {
+  .room {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 9.5rem;
+    align-content: start;
+    gap: var(--space-2);
+    height: auto;
+    min-height: 100dvh;
+    padding: var(--space-2);
+  }
+
+  .room > * {
+    grid-column: 1 / -1;
+  }
+
+  .room > section {
+    grid-row: 2;
+    grid-column: 1;
+  }
+
+  .room > .controls {
+    position: sticky;
+    top: var(--space-2);
+    flex-flow: column;
+    grid-row: 2;
+    grid-column: 2;
+    align-items: stretch;
+    align-self: start;
+    gap: var(--space-2);
+    max-height: calc(100dvh - 2 * var(--space-2));
+    overflow-y: auto;
+  }
+
+  .top {
+    grid-row: 3;
+  }
 }

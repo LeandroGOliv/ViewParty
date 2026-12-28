@@ -9,6 +9,7 @@ Run from the root:
 
 - `pnpm install`: install dependencies
 - `pnpm dev`: start the web app and the server. Needs a `.env`: copy `.env.example`
+- `pnpm dev:phone`: the same, for phones of the local network. See [docs/phone.md](docs/phone.md)
 - `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm build`: all must pass before a PR
 - `pnpm livekit`: start LiveKit in Docker (`pnpm livekit:stop` to stop)
 - `pnpm test:integration`, `pnpm test:e2e`: need LiveKit running; CI requires them too
@@ -48,6 +49,8 @@ Run from the root:
   [docs/measuring-codecs.md](docs/measuring-codecs.md).
 - `e2e/slow-network.ts`: limits the bandwidth of one page. The network conditions of the
   browser do not apply to video.
+- `e2e/engines.spec.ts`: the test that also runs in Firefox. The WebKit of Playwright has no
+  video on Windows, so it only opens the screens before a room.
 - `apps/web/ui-test.html`: technical page for `e2e` that shows the basic components. It is
   not part of the build.
 - In development, Vite proxies `/api` to the server. There is no CORS setup.
@@ -65,8 +68,10 @@ Run from the root:
 
 ## Languages
 
-- English: code, commits, this file, skills, agents and technical documentation.
-- Portuguese: interface, issues and PRs.
+- English: code, commits, this file, skills, agents, ADRs and other technical
+  documentation.
+- Portuguese (Brazil): interface, issues, PRs, and the guides that the repository owner
+  reads and follows, which are the files directly in `docs/`.
 
 ## Backlog
 

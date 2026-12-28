@@ -8,6 +8,8 @@ const SERVER_PORT = 3001;
 process.loadEnvFile(fileURLToPath(new URL("../.env.example", import.meta.url)));
 
 const RUNS_ALONE = /@alone/;
+// What each person of the group needs, whatever their browser is.
+const ANY_ENGINE = /@engines/;
 
 const chromium = {
   ...devices["Desktop Chrome"],
@@ -39,11 +41,34 @@ export default defineConfig({
   projects: [
     { name: "chromium", grepInvert: RUNS_ALONE, use: chromium },
     {
+      name: "firefox",
+      grep: ANY_ENGINE,
+      use: {
+        ...devices["Desktop Firefox"],
+        launchOptions: {
+          firefoxUserPrefs: {
+            "media.autoplay.default": 0,
+            "media.navigator.permission.disabled": true,
+            "media.navigator.streams.fake": true,
+            // Chromium is silent in tests, but Firefox plays on the speakers.
+            "media.volume_scale": "0.0",
+          },
+        },
+      },
+    },
+    {
+      // Without video: this WebKit has no WebRTC on every system.
+      name: "webkit",
+      testMatch: ["create-room.spec.ts", "ui.spec.ts"],
+      grepInvert: /@video/,
+      use: devices["iPhone 15"],
+    },
+    {
       // After the others and one at a time. Many videos at once leave none for the other
       // tests, and browsers underestimate the network on a busy computer.
       name: "alone",
       grep: RUNS_ALONE,
-      dependencies: ["chromium"],
+      dependencies: ["chromium", "firefox", "webkit"],
       workers: 1,
       use: chromium,
     },
@@ -56,7 +81,9 @@ export default defineConfig({
       reuseExistingServer: false,
     },
     {
-      command: `pnpm --filter @viewparty/web dev --port ${PORT} --strictPort`,
+      // In IPv4: from a page in IPv6, Firefox finds no network on a computer without an IPv6
+      // route, as in the CI. See https://bugzilla.mozilla.org/show_bug.cgi?id=2047344.
+      command: `pnpm --filter @viewparty/web dev --host 127.0.0.1 --port ${PORT} --strictPort`,
       // Vite sends /api to this port.
       env: { PORT: String(SERVER_PORT) },
       url: `http://localhost:${PORT}`,

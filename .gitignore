@@ -12,3 +12,6 @@ playwright-report
 
 # Codec measurements
 e2e/measure/results
+
+# Certificate of pnpm dev:phone
+.phone

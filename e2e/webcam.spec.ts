@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import {
   cameraOf,
   createRoom,
@@ -11,6 +11,7 @@ import {
   screenOf,
   sentVersions,
   share,
+  test,
 } from "./app.ts";
 
 // One at a time: each test plays many videos.

@@ -18,6 +18,7 @@ export function StreamSound({ track, nickname, onStage }: Props) {
   const [volume, setVolume] = useState(100);
   const [chosen, setChosen] = useState<"on" | "off">();
   const muted = chosen ? chosen === "off" : !onStage;
+  const [canChange] = useState(canChangeVolume);
 
   useEffect(() => {
     const element = audio.current;
@@ -55,15 +56,30 @@ export function StreamSound({ track, nickname, onStage }: Props) {
       >
         {muted ? "Ativar som" : "Silenciar"}
       </Button>
-      <input
-        className={styles.volume}
-        type="range"
-        min={0}
-        max={100}
-        value={volume}
-        aria-label={`Volume de ${nickname}`}
-        onChange={(event) => setVolume(Number(event.target.value))}
-      />
+      {canChange && (
+        <input
+          className={styles.volume}
+          type="range"
+          min={0}
+          max={100}
+          value={volume}
+          aria-label={`Volume de ${nickname}`}
+          onChange={(event) => setVolume(Number(event.target.value))}
+        />
+      )}
     </div>
   );
+}
+
+/**
+ * On an iPhone only the buttons of the phone do it. Trying a volume does not tell: Safari
+ * shows the new one, and undoes it a moment later.
+ */
+function canChangeVolume(): boolean {
+  try {
+    return !document.createElement("audio").matches(":volume-locked");
+  } catch {
+    // An old browser does not know this selector.
+    return true;
+  }
 }

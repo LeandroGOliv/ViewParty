@@ -1,35 +1,16 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 import {
   createRoom,
   enter,
   join,
+  loudness,
   newPerson,
   people,
   screenOf,
   share,
+  soundOf,
+  test,
 } from "./app.ts";
-
-const soundOf = (page: Page, nickname: string) =>
-  screenOf(page, nickname).locator("audio");
-
-/** The loudest sample that arrives in a moment, before the volume is applied. */
-const measure = (page: Page, nickname: string) =>
-  soundOf(page, nickname).evaluate(async (element: HTMLAudioElement) => {
-    const context = new AudioContext();
-    const analyser = context.createAnalyser();
-    context
-      .createMediaStreamSource(element.srcObject as MediaStream)
-      .connect(analyser);
-    const samples = new Float32Array(analyser.fftSize);
-    let loudest = 0;
-    for (let round = 0; round < 60; round++) {
-      await new Promise((resolve) => setTimeout(resolve, 25));
-      analyser.getFloatTimeDomainData(samples);
-      loudest = Math.max(loudest, ...samples);
-    }
-    await context.close();
-    return loudest;
-  });
 
 test("the sound of a screen arrives, with a volume for each person", async ({
   browser,
@@ -41,7 +22,7 @@ test("the sound of a screen arrives, with a volume for each person", async ({
   await share(ana);
   await share(bia);
 
-  await expect.poll(() => measure(caio, "Ana")).toBeGreaterThan(0.01);
+  await expect.poll(() => loudness(caio, "Ana")).toBeGreaterThan(0.01);
   await expect(screenOf(ana, "Ana (você)")).toContainText("Com som");
   await expect(soundOf(ana, "Ana (você)")).toHaveCount(0);
 

@@ -52,7 +52,7 @@ async function start(
   try {
     await room.localParticipant.setCameraEnabled(
       true,
-      { resolution: RESOLUTION, ...choice },
+      { facingMode: "user", resolution: RESOLUTION, ...choice },
       {
         videoEncoding: ENCODING,
         videoSimulcastLayers: SMALLER_VERSIONS,
@@ -78,6 +78,33 @@ export async function switchCamera(
   try {
     await findTrack(room)?.setDeviceId({ exact: id });
     remember("camera", id);
+    return "started";
+  } catch (error) {
+    // The previous camera has already been released, so nothing is being sent.
+    await stopCamera(room);
+    return explain(error);
+  }
+}
+
+/** Which side of a phone the camera is on. Webcams usually do not tell. */
+export function findCameraSide(room: Room): "front" | "back" | undefined {
+  switch (findTrack(room)?.mediaStreamTrack.getSettings().facingMode) {
+    case "user":
+      return "front";
+    case "environment":
+      return "back";
+    default:
+      return undefined;
+  }
+}
+
+/** Changes to the other side. Phones list many cameras, with names that say little. */
+export async function flipCamera(room: Room): Promise<CameraResult> {
+  try {
+    await findTrack(room)?.restartTrack({
+      facingMode: findCameraSide(room) === "back" ? "user" : "environment",
+      resolution: RESOLUTION,
+    });
     return "started";
   } catch (error) {
     // The previous camera has already been released, so nothing is being sent.

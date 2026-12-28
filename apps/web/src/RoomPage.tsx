@@ -1,6 +1,6 @@
 import { DisconnectReason, type Room, RoomEvent } from "livekit-client";
 import { type FormEvent, useEffect, useRef, useState } from "react";
-import { checkRoom, type Refusal } from "./api.ts";
+import { checkRoom } from "./api.ts";
 import styles from "./Door.module.css";
 import { Door } from "./Door.tsx";
 import { findNicknameProblem } from "./nickname.ts";
@@ -13,16 +13,27 @@ import {
   recallSeat,
   rememberSeat,
 } from "./seat.ts";
-import { enterRoom } from "./session.ts";
+import { type EnterResult, enterRoom } from "./session.ts";
 import { recall, remember } from "./storage.ts";
 import { Button } from "./ui/Button.tsx";
 import { Notice } from "./ui/Notice.tsx";
 import { TextField } from "./ui/TextField.tsx";
 
+/** After this, a page that is closing is already gone. */
+const WAKE_MS = 1000;
+
+type RefusedStatus = Exclude<EnterResult["status"], "entered">;
+type EntranceRefusal = Exclude<RefusedStatus, "full" | "gone">;
+
 type View =
-  | { name: "entrance"; refusal?: "invalid_nickname" | "unavailable" }
+  | { name: "entrance"; refusal?: EntranceRefusal }
   | { name: "entering" | "returning" | "full" | "gone" | "left" }
-  | { name: "lost"; stillFailing: boolean }
+  | {
+      name: "lost";
+      stillFailing: boolean;
+      /** The browser stopped the page, as when a phone is locked. */
+      asleep: boolean;
+    }
   | { name: "room"; room: Room };
 
 /** What this page holds, and has to let go when it closes. */
@@ -110,7 +121,11 @@ export function RoomPage({ code, nickname }: Props) {
       setView(
         reason === DisconnectReason.ROOM_DELETED
           ? { name: "gone" }
-          : { name: "lost", stillFailing: false },
+          : {
+              name: "lost",
+              stillFailing: false,
+              asleep: reason === DisconnectReason.CLIENT_INITIATED,
+            },
       );
     });
     remember("nickname", nickname);
@@ -118,13 +133,13 @@ export function RoomPage({ code, nickname }: Props) {
     setView({ name: "room", room });
   }
 
-  function refuse(status: Refusal["status"]) {
+  function refuse(status: RefusedStatus) {
     if (status === "full" || status === "gone") {
       setView({ name: status });
     } else {
       setView((view) =>
         view.name === "lost"
-          ? { name: "lost", stillFailing: true }
+          ? { name: "lost", stillFailing: true, asleep: false }
           : { name: "entrance", refusal: status },
       );
     }
@@ -139,6 +154,25 @@ export function RoomPage({ code, nickname }: Props) {
   const enterAgain = () => {
     if (!busy) enter(visit.current.nickname);
   };
+  const isLost = view.name === "lost";
+  const asleep = isLost && view.asleep;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only while it is lost.
+  useEffect(() => {
+    if (!isLost) return;
+    const wake = () => {
+      if (document.visibilityState === "visible") enterAgain();
+    };
+    // LiveKit also leaves when the page closes, and then it must not come back.
+    const timer = asleep ? setTimeout(wake, WAKE_MS) : undefined;
+    document.addEventListener("visibilitychange", wake);
+    window.addEventListener("online", wake);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", wake);
+      window.removeEventListener("online", wake);
+    };
+  }, [isLost, asleep, busy]);
+
   const createAnother = (
     <Button onClick={() => navigate("/")}>Criar outra sala</Button>
   );
@@ -255,7 +289,7 @@ function endVisit(visit: Visit) {
 type EntranceProps = {
   code: string;
   busy: boolean;
-  refusal: "invalid_nickname" | "unavailable" | undefined;
+  refusal: EntranceRefusal | undefined;
   onEnter: (nickname: string) => void;
   onRefuse: (view: "full" | "gone") => void;
 };
@@ -320,6 +354,12 @@ function Entrance({ code, busy, refusal, onEnter, onRefuse }: EntranceProps) {
           {busy ? "Entrando…" : "Entrar"}
         </Button>
       </form>
+      {refusal === "unsupported" && !busy && (
+        <Notice tone="error">
+          Este navegador não consegue abrir a sala. Atualize-o ou use uma versão
+          recente do Chrome, do Edge, do Firefox ou do Safari.
+        </Notice>
+      )}
       {refusal === "unavailable" && !busy && (
         <Notice tone="error">
           Não foi possível entrar na sala. Confira sua conexão e tente de novo.

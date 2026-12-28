@@ -4,7 +4,9 @@ import {
   type Camera,
   type CameraResult,
   canUseCamera,
+  findCameraSide,
   findCurrentCamera,
+  flipCamera,
   listCameras,
   startCamera,
   stopCamera,
@@ -26,7 +28,15 @@ export function CameraControls({ room, on }: { room: Room; on: boolean }) {
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<CameraResult>();
 
-  if (!canUseCamera()) return null;
+  if (!canUseCamera()) {
+    return (
+      <p>
+        {window.isSecureContext
+          ? "Este navegador não permite usar a câmera, mas você pode assistir."
+          : "A câmera só funciona em um endereço seguro, que começa com https."}
+      </p>
+    );
+  }
 
   async function run(action: () => Promise<CameraResult | undefined>) {
     if (busy) return;
@@ -47,6 +57,7 @@ export function CameraControls({ room, on }: { room: Room; on: boolean }) {
         <CameraSelect
           room={room}
           onChoose={(id) => run(() => switchCamera(room, id))}
+          onFlip={() => run(() => flipCamera(room))}
         />
       )}
       <Button
@@ -63,10 +74,14 @@ export function CameraControls({ room, on }: { room: Room; on: boolean }) {
   );
 }
 
-type SelectProps = { room: Room; onChoose: (id: string) => void };
+type SelectProps = {
+  room: Room;
+  onChoose: (id: string) => void;
+  onFlip: () => void;
+};
 
 /** Only when there is a choice to make. */
-function CameraSelect({ room, onChoose }: SelectProps) {
+function CameraSelect({ room, onChoose, onFlip }: SelectProps) {
   const [cameras, setCameras] = useState<Camera[]>([]);
   const [current, setCurrent] = useState("");
 
@@ -88,6 +103,16 @@ function CameraSelect({ room, onChoose }: SelectProps) {
   }, [room]);
 
   if (cameras.length < 2) return null;
+
+  // Some laptops also tell the side, but they may have another camera plugged in.
+  const side = findCameraSide(room);
+  if (side && window.matchMedia("(pointer: coarse)").matches) {
+    return (
+      <Button onClick={onFlip}>
+        {side === "front" ? "Usar câmera traseira" : "Usar câmera frontal"}
+      </Button>
+    );
+  }
 
   return (
     <Select
