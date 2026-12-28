@@ -1,4 +1,4 @@
-import { chromium, expect, test } from "@playwright/test";
+import { chromium, expect } from "@playwright/test";
 import {
   cameraOf,
   createRoom,
@@ -8,6 +8,7 @@ import {
   people,
   screenOf,
   share,
+  test,
 } from "./app.ts";
 
 // The friend always uses Chromium, which is the main target.

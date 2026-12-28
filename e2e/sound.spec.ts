@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 import {
   createRoom,
   enter,
@@ -9,6 +9,7 @@ import {
   screenOf,
   share,
   soundOf,
+  test,
 } from "./app.ts";
 
 test("the sound of a screen arrives, with a volume for each person", async ({

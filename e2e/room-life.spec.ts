@@ -1,6 +1,6 @@
-import { expect, type Page, test, type WebSocketRoute } from "@playwright/test";
+import { expect, type Page, type WebSocketRoute } from "@playwright/test";
 import { readLiveKitConfig } from "@viewparty/server/config";
-import { createRoom, enter, newPerson, people } from "./app.ts";
+import { createRoom, enter, newPerson, people, test } from "./app.ts";
 
 const title = (page: Page) => page.getByRole("heading", { level: 1 });
 

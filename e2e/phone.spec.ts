@@ -4,7 +4,6 @@ import {
   expect,
   type Locator,
   type Page,
-  test,
 } from "@playwright/test";
 import {
   cameraOf,
@@ -15,6 +14,7 @@ import {
   people,
   screenOf,
   share,
+  test,
 } from "./app.ts";
 
 const { defaultBrowserType: _, ...PHONE } = devices["Pixel 7"];

@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import {
   createRoom,
   enter,
@@ -10,6 +10,7 @@ import {
   screenOf,
   sentVersions,
   share,
+  test,
 } from "./app.ts";
 import { limitDownload } from "./slow-network.ts";
 

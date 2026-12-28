@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import {
   type Browser,
+  test as base,
   expect,
   type Locator,
   type Page,
@@ -11,6 +12,20 @@ import {
   readRoomLimits,
 } from "@viewparty/server/config";
 import { createLiveKit } from "@viewparty/server/livekit";
+
+/**
+ * The browser is the same in many tests, and Playwright closes only the pages that it opened.
+ * The others would go on with their videos, and leave less of the computer for the next test.
+ */
+export const test = base.extend<{ closePeople: undefined }>({
+  closePeople: [
+    async ({ browser }, use) => {
+      await use(undefined);
+      await Promise.all(browser.contexts().map((context) => context.close()));
+    },
+    { auto: true },
+  ],
+});
 
 /** Creates a room directly, so that a test can choose its limits. */
 export async function createRoom(limits: Partial<RoomLimits> = {}) {
