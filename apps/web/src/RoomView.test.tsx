@@ -836,8 +836,15 @@ it("offers the other side of a phone, instead of the names of its cameras", asyn
 });
 
 it("offers only to mute where the page cannot change a volume", () => {
-  // As on an iPhone, where only its own buttons change it.
-  vi.spyOn(HTMLMediaElement.prototype, "volume", "get").mockReturnValue(1);
+  // As on an iPhone, where only its own buttons change it. The page still reads the volume
+  // that it asked for, and Safari undoes it a moment later.
+  const { matches } = Element.prototype;
+  vi.spyOn(HTMLAudioElement.prototype, "matches").mockImplementation(function (
+    this: Element,
+    selector,
+  ) {
+    return selector === ":volume-locked" || matches.call(this, selector);
+  });
   onTestFinished(() => {
     vi.restoreAllMocks();
   });

@@ -71,9 +71,15 @@ export function StreamSound({ track, nickname, onStage }: Props) {
   );
 }
 
-/** On an iPhone the change is ignored: only the buttons of the phone do it. */
+/**
+ * On an iPhone only the buttons of the phone do it. Trying a volume does not tell: Safari
+ * shows the new one, and undoes it a moment later.
+ */
 function canChangeVolume(): boolean {
-  const audio = document.createElement("audio");
-  audio.volume = 0.5;
-  return audio.volume === 0.5;
+  try {
+    return !document.createElement("audio").matches(":volume-locked");
+  } catch {
+    // An old browser does not know this selector.
+    return true;
+  }
 }
