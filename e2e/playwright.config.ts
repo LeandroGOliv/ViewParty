@@ -81,7 +81,9 @@ export default defineConfig({
       reuseExistingServer: false,
     },
     {
-      command: `pnpm --filter @viewparty/web dev --port ${PORT} --strictPort`,
+      // In IPv4: from a page in IPv6, Firefox finds no network on a computer without an IPv6
+      // route, as in the CI. See https://bugzilla.mozilla.org/show_bug.cgi?id=2047344.
+      command: `pnpm --filter @viewparty/web dev --host 127.0.0.1 --port ${PORT} --strictPort`,
       // Vite sends /api to this port.
       env: { PORT: String(SERVER_PORT) },
       url: `http://localhost:${PORT}`,
