@@ -1,0 +1,56 @@
+# LiveKit in production. Restarting it closes every open room. The variables are in
+# docs/production.md.
+services:
+  livekit:
+    # The same version as compose.yaml. A test checks it.
+    image: livekit/livekit-server:v1.14.1
+    restart: unless-stopped
+    user: "65534:65534"
+    environment:
+      LIVEKIT_KEYS: "${LIVEKIT_API_KEY:?}: ${LIVEKIT_API_SECRET:?}"
+      # The public address of the server, which browsers send video to.
+      NODE_IP: ${NODE_IP:?}
+      LIVEKIT_CONFIG: |
+        port: 7880
+        rtc:
+          tcp_port: 7881
+          udp_port: 7882
+          use_external_ip: false
+        room:
+          auto_create: false
+        turn:
+          enabled: true
+          domain: ${TURN_DOMAIN:?}
+          # Browsers are told this same port. The proxy shares its 443 by name, ends the TLS
+          # and sends the rest here.
+          tls_port: 443
+          external_tls: true
+          # Only for a LiveKit whose own address is private, as when testing.
+          allow_restricted_peer_cidrs: ${TURN_PRIVATE_PEERS:-[]}
+    ports:
+      - "7881:7881/tcp"
+      - "7882:7882/udp"
+    expose:
+      - "7880"
+      - "443"
+    # Names of the proxy of Coolify, Traefik. Coolify adds the labels of the port 7880.
+    labels:
+      - traefik.enable=true
+      - traefik.tcp.routers.viewparty-turn.rule=HostSNI(`${TURN_DOMAIN:?}`)
+      - traefik.tcp.routers.viewparty-turn.entrypoints=https
+      - traefik.tcp.routers.viewparty-turn.tls=true
+      - traefik.tcp.routers.viewparty-turn.tls.certresolver=letsencrypt
+      - traefik.tcp.routers.viewparty-turn.service=viewparty-turn
+      - traefik.tcp.services.viewparty-turn.loadbalancer.server.port=443
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:7880/"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+      start_interval: 1s
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    logging:
+      driver: json-file
+      options: { max-size: 10m, max-file: "3" }

@@ -1,0 +1,11 @@
+# Only what the image needs. Everything else, secrets included, stays out.
+*
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!tsconfig.base.json
+!apps
+!e2e/package.json
+**/node_modules
+**/dist
+**/.env*

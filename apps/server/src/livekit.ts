@@ -5,9 +5,16 @@ import {
 } from "livekit-server-sdk";
 import type { Rooms } from "./app.ts";
 import type { LiveKitConfig, RoomLimits } from "./config.ts";
+import { hash } from "./hash.ts";
 
 // Only for joining. LiveKit renews the token of who is connected.
 const TOKEN_TTL_SECONDS = 5 * 60;
+
+/**
+ * What LiveKit calls a room. It writes the names in its logs, and the code is all that is
+ * needed to join, so it never gets to know the code.
+ */
+const nameOf = (code: string) => hash(`room:${code}`);
 
 export function createLiveKit(
   { url, apiUrl, apiKey, apiSecret }: LiveKitConfig,
@@ -23,7 +30,7 @@ export function createLiveKit(
   return {
     async createRoom(code) {
       await rooms.createRoom({
-        name: code,
+        name: await nameOf(code),
         maxParticipants,
         // Nobody joined, and everybody left.
         emptyTimeout: expirySeconds,
@@ -32,11 +39,12 @@ export function createLiveKit(
     },
 
     async getRoom(code) {
-      const [room] = await rooms.listRooms([code]);
+      const name = await nameOf(code);
+      const [room] = await rooms.listRooms([name]);
       if (!room) return null;
 
       // The count in the room itself is updated with some delay.
-      const participants = await rooms.listParticipants(code);
+      const participants = await rooms.listParticipants(name);
       return {
         identities: participants.map(({ identity }) => identity),
         maxParticipants: room.maxParticipants,
@@ -52,7 +60,7 @@ export function createLiveKit(
       });
       token.addGrant({
         roomJoin: true,
-        room: code,
+        room: await nameOf(code),
         canPublishData: false,
         // There is no voice chat, so not even a modified page can open a microphone.
         canPublishSources: [

@@ -10,7 +10,9 @@ const folder = mkdtempSync(join(tmpdir(), "viewparty-certificate-"));
 after(() => rmSync(folder, { recursive: true, force: true }));
 
 test("the certificate is for one address, and a phone can trust who signed it", async () => {
-  const { cert, authority } = await prepareCertificate(folder, "192.168.0.10");
+  const { cert, authority } = await prepareCertificate(folder, [
+    "192.168.0.10",
+  ]);
   const site = new X509Certificate(cert);
   const signer = new X509Certificate(authority);
 
@@ -31,10 +33,19 @@ test("the certificate is for one address, and a phone can trust who signed it", 
 });
 
 test("it is kept while the address is the same, so the phone trusts it once", async () => {
-  const first = await prepareCertificate(folder, "192.168.0.10");
-  const second = await prepareCertificate(folder, "192.168.0.10");
-  const other = await prepareCertificate(folder, "192.168.0.11");
+  const first = await prepareCertificate(folder, ["192.168.0.10"]);
+  const second = await prepareCertificate(folder, ["192.168.0.10"]);
+  const other = await prepareCertificate(folder, ["192.168.0.11"]);
 
   assert.deepEqual(second, first);
   assert.notEqual(other.authority, first.authority);
+});
+
+test("one certificate covers all the names of the production setup", async () => {
+  const names = ["viewparty.localhost", "turn.viewparty.localhost"];
+  const { cert } = await prepareCertificate(folder, names);
+  const site = new X509Certificate(cert);
+
+  for (const name of names) assert.equal(site.checkHost(name), name);
+  assert.equal((await prepareCertificate(folder, names)).cert, cert);
 });

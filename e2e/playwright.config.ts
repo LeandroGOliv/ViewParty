@@ -1,11 +1,14 @@
 import { fileURLToPath } from "node:url";
-import { defineConfig, devices } from "@playwright/test";
+import { defineConfig, devices, type Project } from "@playwright/test";
 
 // Their own ports, so that the tests never use something else already running.
 const PORT = 5174;
 const SERVER_PORT = 3001;
 
 process.loadEnvFile(fileURLToPath(new URL("../.env.example", import.meta.url)));
+
+/** The address of the production setup, when it is what is tested. See scripts/production.mjs. */
+const PRODUCTION = process.env.E2E_PRODUCTION;
 
 const RUNS_ALONE = /@alone/;
 // What each person of the group needs, whatever their browser is.
@@ -19,12 +22,26 @@ const chromium = {
       "--use-fake-ui-for-media-stream",
       // Replaces cameras and screens with an animated test pattern.
       "--use-fake-device-for-media-stream=device-count=3",
+      // The one of the production setup is known only by the computer that made it.
+      ...(PRODUCTION ? ["--ignore-certificate-errors"] : []),
     ],
   },
 };
 
+/** After everything, because it blocks who tests, stops services and reads all the logs. */
+const production: Project = {
+  name: "production",
+  testMatch: "production.spec.ts",
+  dependencies: ["alone"],
+  workers: 1,
+  fullyParallel: false,
+  use: chromium,
+};
+
 export default defineConfig({
   testDir: ".",
+  // The page of the basic components is not in the build.
+  testIgnore: PRODUCTION ? "ui.spec.ts" : "production.spec.ts",
   fullyParallel: true,
   // Each test encodes and decodes video in several browsers, without a graphics card.
   workers: process.env.CI ? 2 : 4,
@@ -33,13 +50,18 @@ export default defineConfig({
   forbidOnly: Boolean(process.env.CI),
   reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",
   use: {
-    baseURL: `http://localhost:${PORT}`,
+    baseURL: PRODUCTION ?? `http://localhost:${PORT}`,
+    ignoreHTTPSErrors: Boolean(PRODUCTION),
     trace: "retain-on-failure",
     // Without it, looking for something that is missing takes the whole time of the test.
     actionTimeout: 15_000,
   },
   projects: [
-    { name: "chromium", grepInvert: RUNS_ALONE, use: chromium },
+    {
+      name: "chromium",
+      grepInvert: [RUNS_ALONE, /@production/],
+      use: chromium,
+    },
     {
       name: "firefox",
       grep: ANY_ENGINE,
@@ -72,22 +94,25 @@ export default defineConfig({
       workers: 1,
       use: chromium,
     },
+    ...(PRODUCTION ? [production] : []),
   ],
-  webServer: [
-    {
-      command: "node ../apps/server/src/index.ts",
-      env: { PORT: String(SERVER_PORT) },
-      url: `http://localhost:${SERVER_PORT}/api/health`,
-      reuseExistingServer: false,
-    },
-    {
-      // In IPv4: from a page in IPv6, Firefox finds no network on a computer without an IPv6
-      // route, as in the CI. See https://bugzilla.mozilla.org/show_bug.cgi?id=2047344.
-      command: `pnpm --filter @viewparty/web dev --host 127.0.0.1 --port ${PORT} --strictPort`,
-      // Vite sends /api to this port.
-      env: { PORT: String(SERVER_PORT) },
-      url: `http://localhost:${PORT}`,
-      reuseExistingServer: false,
-    },
-  ],
+  webServer: PRODUCTION
+    ? []
+    : [
+        {
+          command: "node ../apps/server/src/index.ts",
+          env: { PORT: String(SERVER_PORT) },
+          url: `http://localhost:${SERVER_PORT}/api/health`,
+          reuseExistingServer: false,
+        },
+        {
+          // In IPv4: from a page in IPv6, Firefox finds no network on a computer without an IPv6
+          // route, as in the CI. See https://bugzilla.mozilla.org/show_bug.cgi?id=2047344.
+          command: `pnpm --filter @viewparty/web dev --host 127.0.0.1 --port ${PORT} --strictPort`,
+          // Vite sends /api to this port.
+          env: { PORT: String(SERVER_PORT) },
+          url: `http://localhost:${PORT}`,
+          reuseExistingServer: false,
+        },
+      ],
 });

@@ -1,0 +1,5 @@
+# Read by the local proxy of infra/production.local.yaml.
+tls:
+  certificates:
+    - certFile: /certificates/site.crt
+      keyFile: /certificates/site.key

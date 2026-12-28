@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { randomInt, randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { RoomServiceClient, TokenVerifier } from "livekit-server-sdk";
 import { expect, it } from "vitest";
@@ -55,22 +55,25 @@ it("refuses a token signed with another secret", async () => {
 
 it("creates a room with the configured limits", async () => {
   const code = randomUUID();
-  await createLiveKit(config, {
-    maxParticipants: 3,
-    expirySeconds: 45,
-  }).createRoom(code);
+  // Tells this room from the others that are open.
+  const expirySeconds = 45 + randomInt(1000);
+  await createLiveKit(config, { maxParticipants: 3, expirySeconds }).createRoom(
+    code,
+  );
 
-  const [room] = await new RoomServiceClient(
+  const all = await new RoomServiceClient(
     config.url.replace(/^ws/, "http"),
     config.apiKey,
     config.apiSecret,
-  ).listRooms([code]);
+  ).listRooms();
+  const room = all.find(({ emptyTimeout }) => emptyTimeout === expirySeconds);
 
   expect(room).toMatchObject({
     maxParticipants: 3,
-    emptyTimeout: 45,
-    departureTimeout: 45,
+    departureTimeout: expirySeconds,
   });
+  // LiveKit writes the names of the rooms in its logs.
+  expect(all.map(({ name }) => name)).not.toContain(code);
 });
 
 it("gives access to one room only, and never to a microphone", async () => {
@@ -89,7 +92,7 @@ it("gives access to one room only, and never to a microphone", async () => {
   expect({ name, sub }).toEqual({ name: "Ana", sub: "ana" });
   expect(video).toEqual({
     roomJoin: true,
-    room: code,
+    room: expect.not.stringContaining(code),
     canPublishData: false,
     canPublishSources: ["camera", "screen_share", "screen_share_audio"],
   });
