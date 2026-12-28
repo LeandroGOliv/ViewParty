@@ -1,6 +1,7 @@
 import { type ReactNode, useEffect, useRef } from "react";
 import styles from "./Door.module.css";
 import { type Seats, Sofa } from "./Sofa.tsx";
+import { ThemeSwitch } from "./ThemeSwitch.tsx";
 
 type Props = {
   title: string;
@@ -32,6 +33,9 @@ export function Door({ title, text, seats, focusTitle, children }: Props) {
         <Sofa seats={seats} />
       </div>
       {children && <div className={styles.panel}>{children}</div>}
+      <div className={styles.theme}>
+        <ThemeSwitch />
+      </div>
     </main>
   );
 }
