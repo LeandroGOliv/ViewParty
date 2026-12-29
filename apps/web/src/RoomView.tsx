@@ -21,18 +21,11 @@ import {
 type Props = {
   room: Room;
   code: string;
-  locked?: boolean;
   closesAt: number;
   onLeave: () => void;
 };
 
-export function RoomView({
-  room,
-  code,
-  locked = false,
-  closesAt,
-  onLeave,
-}: Props) {
+export function RoomView({ room, code, closesAt, onLeave }: Props) {
   const people = usePeople(room);
   const { screens, cameras } = useStreams(room, people);
   const streams = [...screens, ...cameras];
@@ -49,7 +42,7 @@ export function RoomView({
       <header className={styles.top}>
         <p className={styles.logo}>ViewParty</p>
         <People people={people} />
-        {onAir && <Invite code={code} locked={locked} compact />}
+        {onAir && <Invite code={code} compact />}
         <div className={styles.theme}>
           <ThemeSwitch />
         </div>
@@ -86,7 +79,7 @@ export function RoomView({
             Mande o link para os amigos. A sala some 30 minutos depois de ficar
             vazia.
           </p>
-          <Invite code={code} locked={locked} />
+          <Invite code={code} />
         </section>
       )}
       <div className={styles.controls}>
