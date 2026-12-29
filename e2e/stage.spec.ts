@@ -101,6 +101,8 @@ test("the full screen shows only the stage, and closes in many ways", async ({
   await bia.mouse.move(50, 50);
   await expect(controls).toHaveCSS("opacity", "1");
 
+  // A key does what it does, even when it also brings the controls back.
+  await expect(controls).toHaveCSS("opacity", "0");
   await bia.keyboard.press("2");
   await expect(stage(bia)).toHaveAccessibleName("Câmera de Ana");
   expect(await isFull()).toBe(true);
