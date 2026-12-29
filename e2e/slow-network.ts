@@ -44,6 +44,20 @@ export async function limitDownload(page: Page, bitsPerSecond: number) {
       Object.defineProperty(RTCPeerConnection.prototype, "onicecandidate", {
         set() {},
       });
+      // It also sends its addresses inside the descriptions, after the first one.
+      const describe: (
+        this: RTCPeerConnection,
+        description: RTCSessionDescriptionInit,
+      ) => Promise<void> = RTCPeerConnection.prototype.setRemoteDescription;
+      RTCPeerConnection.prototype.setRemoteDescription = function (
+        description: RTCSessionDescriptionInit,
+      ): Promise<void> {
+        const sdp = (description.sdp ?? "").replace(
+          /^a=candidate:.*\r\n/gm,
+          "",
+        );
+        return describe.call(this, { type: description.type, sdp });
+      };
       const add: (
         this: RTCPeerConnection,
         candidate?: RTCIceCandidateInit | null,
