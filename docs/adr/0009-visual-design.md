@@ -29,6 +29,7 @@ schemes.
   read before they choose, the buttons keep their text.
 - **Controls over the video:** those of the stage are over its picture, as in most video sites,
   and hide after three seconds. On a phone, the first touch only brings them back.
+- **Invite:** with something on air, it is an icon alone in the bottom right corner.
 - **Red ends something:** the screen button is green and the webcam one is neutral. Both turn
   red on air, when they stop it, and the one that leaves the room is always red.
 

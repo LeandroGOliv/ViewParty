@@ -114,6 +114,43 @@ test("the full screen shows only the stage, and closes in many ways", async ({
   await expect.poll(isFull).toBe(false);
 });
 
+test("the link is copied in the bottom right corner", async ({ browser }) => {
+  const code = await createRoom();
+  const ana = await join(browser, code, "Ana");
+  await ana.context().grantPermissions(["clipboard-write"]);
+  await turnOn(ana);
+  await expect(stage(ana)).toBeVisible();
+  const link = ana.getByRole("button", { name: "Copiar link" });
+  const copied = ana.getByText("Link copiado.");
+
+  for (const size of [
+    { width: 1280, height: 720 },
+    { width: 390, height: 844 },
+    { width: 844, height: 390 },
+  ]) {
+    await ana.setViewportSize(size);
+    const box = await link.boundingBox();
+    const stream = await stage(ana).boundingBox();
+    const leave = await ana.getByRole("button", { name: "Sair" }).boundingBox();
+    if (!box || !stream || !leave) throw new Error("not on the page");
+    // Nothing is closer to the corner, and it is seen without scrolling.
+    expect(size.width - (box.x + box.width)).toBeLessThanOrEqual(16);
+    expect(box.y + box.height).toBeLessThanOrEqual(size.height);
+    expect(box.y).toBeGreaterThanOrEqual(leave.y);
+    expect(box.y + box.height).toBeGreaterThan(stream.y + stream.height - 16);
+
+    await link.click();
+    await expect(copied).toBeVisible();
+    expect(
+      await ana.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth,
+      ),
+    ).toBe(true);
+    // It is over the page, so it goes away.
+    await expect(copied).toBeHidden();
+  }
+});
+
 const SIZES = {
   computer: { width: 1280, height: 720 },
   phone: { width: 390, height: 844 },

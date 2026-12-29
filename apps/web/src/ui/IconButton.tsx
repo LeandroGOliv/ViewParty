@@ -13,7 +13,7 @@ type Props = Omit<
   /** The same, for who points at it, when the place already tells the rest. */
   tip?: string;
   /** Where the tip fits. */
-  tipAt?: "above" | "above-start" | "above-end" | "below";
+  tipAt?: "above" | "above-start" | "above-end";
   shortcut?: string;
 };
 

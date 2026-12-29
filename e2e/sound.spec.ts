@@ -20,6 +20,8 @@ test("the sound of a screen arrives, with a volume for each person", async ({
   const bia = await join(browser, code, "Bia");
   const caio = await join(browser, code, "Caio");
   await share(ana);
+  // On the stage of Caio, before another one arrives.
+  await expect(soundOf(caio, "Ana")).toHaveJSProperty("muted", false);
   await share(bia);
 
   await expect.poll(() => loudness(caio, "Ana")).toBeGreaterThan(0.01);
