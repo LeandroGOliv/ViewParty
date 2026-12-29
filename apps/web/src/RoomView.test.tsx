@@ -920,3 +920,103 @@ it("warns at once who arrives near the end", () => {
   setup(Date.now() + 60_000);
   expect(screen.getByText(/^Esta sala fecha às/)).toBeDefined();
 });
+
+/** jsdom has no floating window. Returns how to take this one away. */
+function fakeFloatingWindow() {
+  let floating: Element | null = null;
+  const change = (next: Element | null) => {
+    const last = floating;
+    floating = next;
+    last?.dispatchEvent(new Event("leavepictureinpicture"));
+    next?.dispatchEvent(new Event("enterpictureinpicture"));
+  };
+  const members = {
+    pictureInPictureEnabled: { configurable: true, value: true },
+    pictureInPictureElement: { configurable: true, get: () => floating },
+    exitPictureInPicture: {
+      configurable: true,
+      value: async () => change(null),
+    },
+  };
+  Object.defineProperties(document, members);
+  const prototype = HTMLVideoElement.prototype;
+  prototype.requestPictureInPicture = async function () {
+    change(this);
+    return {} as PictureInPictureWindow;
+  };
+  const play = vi.spyOn(prototype, "play").mockResolvedValue();
+  onTestFinished(() => {
+    play.mockRestore();
+    for (const name of Object.keys(members)) {
+      Reflect.deleteProperty(document, name);
+    }
+    Reflect.deleteProperty(prototype, "requestPictureInPicture");
+  });
+  return { play, close: () => act(() => change(null)) };
+}
+
+const floatingButton = (name = "Abrir picture-in-picture") =>
+  screen.queryByRole("button", { name });
+const videoOnStage = () =>
+  document.querySelector('figure[aria-current="true"] video');
+
+it("floats the stage, and brings it back by the button or a key", () => {
+  fakeFloatingWindow();
+  setupStage();
+
+  fireEvent.click(floatingButton() as HTMLElement);
+  expect(document.pictureInPictureElement).toBe(videoOnStage());
+  fireEvent.click(floatingButton("Fechar picture-in-picture") as HTMLElement);
+  expect(document.pictureInPictureElement).toBeNull();
+
+  fireEvent.keyDown(document.body, { key: "p" });
+  expect(document.pictureInPictureElement).toBe(videoOnStage());
+  fireEvent.keyDown(document.body, { key: "P" });
+  expect(document.pictureInPictureElement).toBeNull();
+});
+
+it("notices when the floating window is closed by itself, and goes on playing", () => {
+  const { close, play } = fakeFloatingWindow();
+  setupStage();
+  fireEvent.click(floatingButton() as HTMLElement);
+
+  close();
+  expect(floatingButton()).not.toBeNull();
+  // Some browsers pause the video when the person closes its window.
+  expect(play).toHaveBeenCalledOnce();
+});
+
+it("keeps the best version of what floats, even out of the stage", () => {
+  const { close } = fakeFloatingWindow();
+  const { shared, camera } = setupStage();
+  fireEvent.click(floatingButton() as HTMLElement);
+  fireEvent.keyDown(document.body, { key: "2" });
+  expect(shared?.askedSize()).toBe("any");
+
+  // The button is about the stage, and there is only one floating window.
+  fireEvent.click(floatingButton() as HTMLElement);
+  expect(document.pictureInPictureElement).toBe(videoOnStage());
+  expect(shared?.askedSize()).toBe("small");
+  expect(camera?.askedSize()).toBe("any");
+
+  close();
+  expect(camera?.askedSize()).toBe("any");
+});
+
+it("does not offer a floating window where the browser has none", () => {
+  setupStage();
+  fireEvent.keyDown(document.body, { key: "p" });
+  expect(floatingButton()).toBeNull();
+});
+
+it("closes the floating window when its stream ends", () => {
+  fakeFloatingWindow();
+  const { emit, shared } = setupStage();
+  fireEvent.click(floatingButton() as HTMLElement);
+
+  act(() => {
+    shared?.();
+    emit(RoomEvent.TrackUnpublished);
+  });
+  expect(document.pictureInPictureElement).toBeNull();
+});

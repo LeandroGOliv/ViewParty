@@ -3,10 +3,12 @@ import {
   type Track,
   VideoQuality,
 } from "livekit-client";
-import { useEffect, useRef, useState } from "react";
+import { type RefObject, useEffect, useRef, useState } from "react";
 import { StreamSound } from "./StreamSound.tsx";
 import styles from "./StreamTile.module.css";
 import { Button } from "./ui/Button.tsx";
+import { useFloating } from "./use-floating.ts";
+import { useKeys } from "./use-keys.ts";
 import type { Stream } from "./use-room.ts";
 
 /** Larger than any video, so the size on the page decides. */
@@ -33,7 +35,10 @@ export function StreamTile({
   idle,
 }: Props) {
   const tile = useRef<HTMLElement>(null);
+  const video = useRef<HTMLVideoElement>(null);
   const isThumbnail = Boolean(onPick);
+  const { active: isFloating, toggle: toggleFloating } = useFloating(video);
+  const isSmall = isThumbnail && !isFloating;
   const { nickname, isMe, color } = stream.person;
   const isCamera = stream.kind === "camera";
   const kind = isCamera ? "Câmera" : "Tela";
@@ -43,11 +48,15 @@ export function StreamTile({
   useEffect(() => {
     if (isMe) return;
     const received = publication as RemoteTrackPublication;
-    if (isThumbnail) received.setVideoQuality(VideoQuality.LOW);
+    if (isSmall) received.setVideoQuality(VideoQuality.LOW);
     // Not the high quality: a small window that is shared may have no version of that name,
     // and LiveKit would then ignore the size of the video on this page.
     else received.setVideoDimensions(ANY_SIZE);
-  }, [publication, isMe, isThumbnail]);
+  }, [publication, isMe, isSmall]);
+
+  useKeys((key) => {
+    if (key === "p" && !isThumbnail) toggleFloating?.();
+  });
 
   return (
     <figure
@@ -59,7 +68,12 @@ export function StreamTile({
       aria-current={!isThumbnail}
     >
       <div className={styles.picture}>
-        <Video track={stream.track} isOwnCamera={isCamera && isMe} />
+        <Video
+          video={video}
+          track={stream.track}
+          isOwnCamera={isCamera && isMe}
+          isFloating={isFloating && !isMe}
+        />
         {onPick && (
           <button
             type="button"
@@ -95,6 +109,13 @@ export function StreamTile({
                 {stream.hasSound ? "Com som" : "Sem som"}
               </span>
             ))}
+          {!isThumbnail && toggleFloating && (
+            <Button onClick={toggleFloating} aria-keyshortcuts="P">
+              {isFloating
+                ? "Fechar picture-in-picture"
+                : "Abrir picture-in-picture"}
+            </Button>
+          )}
           {!isThumbnail && onToggleFull && (
             <Button onClick={onToggleFull} aria-keyshortcuts="F">
               {isFull ? "Sair da tela cheia" : "Tela cheia"}
@@ -107,13 +128,15 @@ export function StreamTile({
 }
 
 type VideoProps = {
+  video: RefObject<HTMLVideoElement | null>;
   track: Track | undefined;
   isOwnCamera: boolean;
+  /** In the floating window, of someone else. */
+  isFloating: boolean;
 };
 
 /** Black until the track arrives. */
-function Video({ track, isOwnCamera }: VideoProps) {
-  const video = useRef<HTMLVideoElement>(null);
+function Video({ video, track, isOwnCamera, isFloating }: VideoProps) {
   const [facesAway, setFacesAway] = useState(false);
   // As people expect to see themselves. The others see it as it is.
   const mirrored = isOwnCamera && !facesAway;
@@ -125,12 +148,12 @@ function Video({ track, isOwnCamera }: VideoProps) {
     return () => {
       track.detach(element);
     };
-  }, [track]);
+  }, [video, track]);
 
   return (
     <video
       ref={video}
-      className={`${styles.video} ${mirrored ? styles.mirrored : ""}`}
+      className={`${styles.video} ${mirrored ? styles.mirrored : ""} ${isFloating ? styles.floating : ""}`}
       // Also happens when another camera takes the place of this one.
       onLoadedMetadata={() => setFacesAway(isBackCamera(track))}
       autoPlay

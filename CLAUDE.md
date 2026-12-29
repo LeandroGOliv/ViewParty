@@ -44,6 +44,7 @@ Run from the root:
   `RoomView.tsx` is the room itself, and `use-room.ts` turns LiveKit events into state.
 - `apps/web/src/stage.ts`: the rule that chooses what is on the stage. `Streams.tsx` shows the
   stage and the thumbnails: a stream changes place without being mounted again.
+- `apps/web/src/use-floating.ts`: the picture-in-picture window of the browser.
 - `apps/web/src/screen-share.ts`: capture and publishing options of a screen.
 - `apps/web/src/camera.ts`: turns the webcam on and off, and chooses among many.
 - `apps/web/src/quality.ts`: the qualities of a screen, and how to change them on air.

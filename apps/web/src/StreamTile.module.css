@@ -51,6 +51,15 @@
   transform: scaleX(-1);
 }
 
+/* LiveKit asks for the version that fits the element on the page, and the floating window
+   may be larger. This one measures ten times more, and is drawn in the same place. */
+.floating {
+  width: 1000%;
+  height: 1000%;
+  transform: scale(0.1);
+  transform-origin: 0 0;
+}
+
 .pick {
   position: absolute;
   inset: 0;
