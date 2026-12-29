@@ -203,7 +203,6 @@ export function RoomPage({ code, nickname, password = "" }: Props) {
         <RoomView
           room={view.room}
           code={code}
-          locked={visit.current.password !== ""}
           closesAt={view.closesAt}
           onLeave={leave}
         />
