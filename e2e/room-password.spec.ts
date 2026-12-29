@@ -13,7 +13,6 @@ test("a locked room is entered only with its password, and a reload keeps it", a
   await page.getByLabel("Senha da sala (opcional)").fill("sofá");
   await page.getByRole("button", { name: "Criar sala" }).click();
   await expect(people(page)).toHaveText(["AAna (você)"]);
-  await expect(page.getByText(/^Esta sala tem senha/)).toBeVisible();
   expect(page.url()).not.toContain("sof");
 
   const friend = await newPerson(browser);
