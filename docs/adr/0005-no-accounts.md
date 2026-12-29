@@ -14,6 +14,9 @@ and consume the server's traffic.
 - Creating a room requires the group password.
 - Joining requires only the link, which carries a random room code, and a nickname.
 - No participant owns a room.
+- Since issue #20, who creates a room may give it a password, which joining then requires too.
+  LiveKit keeps a slow hash of it with the room, so there is still no database (ADR 2). Everyone
+  in the room can read that hash. The password cannot be changed while the room exists.
 
 ## Consequences
 

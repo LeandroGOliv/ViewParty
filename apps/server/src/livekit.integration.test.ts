@@ -26,11 +26,12 @@ async function tokenFrom(source: typeof liveKit, code: string) {
 
 it("creates a room that can be found and joined", async () => {
   const code = randomUUID();
-  await liveKit.createRoom(code);
+  await liveKit.createRoom(code, null);
 
   expect(await liveKit.getRoom(code)).toEqual({
     identities: [],
     maxParticipants: 6,
+    passwordHash: null,
   });
   expect(await tryToJoin(await tokenFrom(liveKit, code))).toBe(200);
 });
@@ -44,7 +45,7 @@ it("refuses to join a room that was not created", async () => {
 
 it("refuses a token signed with another secret", async () => {
   const code = randomUUID();
-  await liveKit.createRoom(code);
+  await liveKit.createRoom(code, null);
   const stranger = createLiveKit(
     { ...config, apiSecret: "x".repeat(32) },
     limits,
@@ -59,6 +60,7 @@ it("creates a room with the configured limits", async () => {
   const expirySeconds = 45 + randomInt(1000);
   await createLiveKit(config, { maxParticipants: 3, expirySeconds }).createRoom(
     code,
+    null,
   );
 
   const all = await new RoomServiceClient(
@@ -96,4 +98,11 @@ it("gives access to one room only, and never to a microphone", async () => {
     canPublishData: false,
     canPublishSources: ["camera", "screen_share", "screen_share_audio"],
   });
+});
+
+it("keeps the hash of the password with the room", async () => {
+  const code = randomUUID();
+  await liveKit.createRoom(code, "a-hash");
+
+  expect(await liveKit.getRoom(code)).toMatchObject({ passwordHash: "a-hash" });
 });

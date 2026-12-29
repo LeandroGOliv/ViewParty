@@ -20,7 +20,7 @@ it("sends the password in the body, never in the address", async () => {
   expect(await createRoom("senha")).toEqual({ status: "created", code: "abc" });
   const [address, init] = stub.mock.calls[0] ?? [];
   expect(address).toBe("/api/rooms");
-  expect(init?.body).toBe('{"password":"senha"}');
+  expect(init?.body).toBe('{"password":"senha","roomPassword":""}');
 });
 
 it("recognizes a wrong password", async () => {
@@ -84,13 +84,14 @@ it("gives up after 10 seconds", async () => {
 
 it("checks how full a room is", async () => {
   const stub = stubFetch(async () =>
-    Response.json({ participants: 2, full: false }),
+    Response.json({ participants: 2, full: false, locked: true }),
   );
 
   expect(await checkRoom("abc")).toEqual({
     status: "open",
     participants: 2,
     full: false,
+    locked: true,
   });
   expect(stub.mock.calls[0]?.[0]).toBe("/api/rooms/abc");
 });
@@ -107,7 +108,7 @@ it("gets access to a room", async () => {
   });
   expect(stub.mock.calls[0]?.[0]).toBe("/api/rooms/abc/participants");
   expect(stub.mock.calls[0]?.[1]?.body).toBe(
-    '{"nickname":"Ana","seat":"seat"}',
+    '{"nickname":"Ana","seat":"seat","password":""}',
   );
 });
 
@@ -130,4 +131,29 @@ it("understands that a room is gone or cannot be checked", async () => {
 
   stubFetch(async () => new Response("", { status: 500 }));
   expect(await checkRoom("abc")).toEqual({ status: "unavailable" });
+});
+
+it("sends the password of the room, if there is one", async () => {
+  const stub = stubFetch(async () =>
+    Response.json({ code: "abc" }, { status: 201 }),
+  );
+  await createRoom("senha", "sofá");
+  await requestAccess("abc", "Ana", "seat", "sofá");
+
+  expect(
+    stub.mock.calls.map(([, init]) => JSON.parse(String(init?.body))),
+  ).toEqual([
+    { password: "senha", roomPassword: "sofá" },
+    { nickname: "Ana", seat: "seat", password: "sofá" },
+  ]);
+});
+
+it.each([
+  [401, "password_required"],
+  [401, "wrong_password"],
+  [429, "too_many_attempts"],
+])("understands %i, %s, when entering", async (status, error) => {
+  stubFetch(async () => Response.json({ error }, { status }));
+
+  expect(await requestAccess("abc", "Ana", "seat")).toEqual({ status: error });
 });

@@ -5,7 +5,11 @@ import { navigate, roomPath, useRoomCode } from "./route.ts";
 
 export function App() {
   const code = useRoomCode();
-  const [created, setCreated] = useState<{ code: string; nickname: string }>();
+  const [created, setCreated] = useState<{
+    code: string;
+    nickname: string;
+    password: string;
+  }>();
 
   // Going back home and forward again is a new visit, which asks for a nickname.
   useEffect(() => {
@@ -15,8 +19,8 @@ export function App() {
   if (code === null) {
     return (
       <Home
-        onCreate={(code, nickname) => {
-          setCreated({ code, nickname });
+        onCreate={(code, nickname, password) => {
+          setCreated({ code, nickname, password });
           navigate(roomPath(code));
         }}
       />
@@ -26,7 +30,9 @@ export function App() {
     <RoomPage
       key={code}
       code={code}
-      nickname={created?.code === code ? created.nickname : undefined}
+      {...(created?.code === code
+        ? { nickname: created.nickname, password: created.password }
+        : {})}
     />
   );
 }

@@ -33,7 +33,7 @@ export async function createRoom(limits: Partial<RoomLimits> = {}) {
   await createLiveKit(readLiveKitConfig(process.env), {
     ...readRoomLimits(process.env),
     ...limits,
-  }).createRoom(code);
+  }).createRoom(code, null);
   return code;
 }
 

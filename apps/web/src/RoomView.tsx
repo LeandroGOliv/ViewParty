@@ -18,7 +18,11 @@ import {
   useStreams,
 } from "./use-room.ts";
 
-type Props = { room: Room; code: string; onLeave: () => void };
+type Props = {
+  room: Room;
+  code: string;
+  onLeave: () => void;
+};
 
 export function RoomView({ room, code, onLeave }: Props) {
   const people = usePeople(room);

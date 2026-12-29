@@ -39,9 +39,9 @@ it("creates a room with a nickname, and remembers it and the password", async ()
   submit();
 
   await vi.waitFor(() =>
-    expect(onCreate).toHaveBeenCalledExactlyOnceWith("abc", "Bia"),
+    expect(onCreate).toHaveBeenCalledExactlyOnceWith("abc", "Bia", ""),
   );
-  expect(createRoom).toHaveBeenCalledExactlyOnceWith("senha");
+  expect(createRoom).toHaveBeenCalledExactlyOnceWith("senha", "");
   expect(recall("groupPassword")).toBe("senha");
   expect(recall("nickname")).toBe("Bia");
 });
@@ -85,7 +85,7 @@ it("does not ask for the password again", async () => {
   submit();
 
   await vi.waitFor(() => expect(onCreate).toHaveBeenCalledOnce());
-  expect(createRoom).toHaveBeenCalledExactlyOnceWith("senha");
+  expect(createRoom).toHaveBeenCalledExactlyOnceWith("senha", "");
 });
 
 it("refuses a wrong password and does not save it", async () => {
@@ -153,4 +153,19 @@ it("creates one room even when the button is pressed twice", async () => {
 
   await vi.waitFor(() => expect(onCreate).toHaveBeenCalledOnce());
   expect(createRoom).toHaveBeenCalledOnce();
+});
+
+it("creates a room with a password of its own, and does not remember it", async () => {
+  remember("groupPassword", "senha");
+  render(<Home onCreate={onCreate} />);
+  fireEvent.change(screen.getByLabelText("Senha da sala (opcional)"), {
+    target: { value: " sofá " },
+  });
+  submit();
+
+  await vi.waitFor(() =>
+    expect(onCreate).toHaveBeenCalledExactlyOnceWith("abc", "Ana", "sofá"),
+  );
+  expect(createRoom).toHaveBeenCalledExactlyOnceWith("senha", "sofá");
+  expect(JSON.stringify({ ...localStorage })).not.toContain("sofá");
 });
