@@ -1,0 +1,47 @@
+.tip {
+  position: absolute;
+  z-index: 1;
+  bottom: calc(100% + var(--space-1));
+  left: 50%;
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-small);
+  background: #000;
+  color: #fff;
+  font-size: var(--text-small);
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(-50%);
+}
+
+.tip[data-at="above-start"] {
+  left: 0;
+  transform: none;
+}
+
+.tip[data-at="above-end"] {
+  right: 0;
+  left: auto;
+  transform: none;
+}
+
+.tip[data-at="below"] {
+  top: calc(100% + var(--space-1));
+  bottom: auto;
+}
+
+:focus-visible > .tip {
+  opacity: 1;
+}
+
+/* A touch would leave it on the page. */
+@media (hover: hover) {
+  :hover > .tip {
+    opacity: 1;
+  }
+}
+
+/* The menu of the button takes the same place. */
+:has(+ :popover-open) > .tip {
+  opacity: 0;
+}

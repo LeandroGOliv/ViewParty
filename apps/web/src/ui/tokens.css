@@ -14,6 +14,8 @@
   --color-accent: #67e480;
   --color-on-accent: #04260d;
   --color-danger: #ffb4a3;
+  --color-stop: #ff8f7a;
+  --color-on-stop: #2b0a05;
   --color-focus: #ffffff;
 
   --color-sofa: #d65aa3;
@@ -41,6 +43,8 @@
   --color-accent: #137a3a;
   --color-on-accent: #ffffff;
   --color-danger: #b0261b;
+  --color-stop: #b0261b;
+  --color-on-stop: #ffffff;
   --color-focus: #251d36;
 
   --color-sofa: #d65aa3;

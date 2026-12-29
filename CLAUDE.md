@@ -52,6 +52,8 @@ Run from the root:
 - `apps/web/src/fake-room.ts`: a LiveKit room for unit tests.
 - `apps/web/src/ui`: design tokens and basic components. Use the tokens of `tokens.css`
   instead of fixed colors, sizes and fonts.
+- `apps/web/src/ui/IconButton.tsx` and `Menu.tsx`: the controls of a room. Their label is what
+  screen readers say and what the tests look for.
 - `apps/web/src/Diagnostics.tsx`: the numbers of every video, shown by the `D` key.
 - `apps/web/src/use-keys.ts`: every keyboard shortcut of a room goes through it.
 - `e2e/measure`: compares the codecs of a screen. See

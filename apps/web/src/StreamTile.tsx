@@ -7,7 +7,7 @@ import { type RefObject, useEffect, useRef, useState } from "react";
 import { type Limit, ReceivedQuality } from "./ReceivedQuality.tsx";
 import { StreamSound } from "./StreamSound.tsx";
 import styles from "./StreamTile.module.css";
-import { Button } from "./ui/Button.tsx";
+import { IconButton } from "./ui/IconButton.tsx";
 import { useFloating } from "./use-floating.ts";
 import { useKeys } from "./use-keys.ts";
 import type { Stream } from "./use-room.ts";
@@ -23,7 +23,7 @@ type Props = {
   onPick: (() => void) | undefined;
   isFull: boolean;
   onToggleFull: (() => void) | undefined;
-  /** Hides everything but the picture. */
+  /** Hides what is over the picture of the stage. */
   idle: boolean;
 };
 
@@ -96,42 +96,58 @@ export function StreamTile({
           </span>
         )}
       </div>
-      <figcaption className={`${styles.caption} ${idle ? styles.hidden : ""}`}>
+      <figcaption
+        className={`${styles.caption} ${idle && !isThumbnail ? styles.hidden : ""}`}
+      >
+        {stream.hasSound && !isMe && (
+          <StreamSound
+            track={stream.sound}
+            nickname={nickname}
+            onStage={!isThumbnail}
+          />
+        )}
         <b className={styles.name}>{name}</b>
-        <span className={styles.kind}>{kind}</span>
-        <div className={styles.actions}>
-          {!isCamera &&
-            (stream.hasSound && !isMe ? (
-              <StreamSound
-                track={stream.sound}
-                nickname={nickname}
-                onStage={!isThumbnail}
+        {!isThumbnail && <span className={styles.kind}>{kind}</span>}
+        {!isCamera && (isMe || !stream.hasSound) && (
+          <span className={styles.kind}>
+            {stream.hasSound ? "Com som" : "Sem som"}
+          </span>
+        )}
+        {!isThumbnail && (
+          <div className={styles.actions}>
+            {!isMe && (
+              <ReceivedQuality
+                streamName={`${kind} de ${name}`}
+                value={limit}
+                onChange={setLimit}
               />
-            ) : (
-              <span className={styles.kind}>
-                {stream.hasSound ? "Com som" : "Sem som"}
-              </span>
-            ))}
-          {!isThumbnail && !isMe && (
-            <ReceivedQuality
-              streamName={`${kind} de ${name}`}
-              value={limit}
-              onChange={setLimit}
-            />
-          )}
-          {!isThumbnail && toggleFloating && (
-            <Button onClick={toggleFloating} aria-keyshortcuts="P">
-              {isFloating
-                ? "Fechar picture-in-picture"
-                : "Abrir picture-in-picture"}
-            </Button>
-          )}
-          {!isThumbnail && onToggleFull && (
-            <Button onClick={onToggleFull} aria-keyshortcuts="F">
-              {isFull ? "Sair da tela cheia" : "Tela cheia"}
-            </Button>
-          )}
-        </div>
+            )}
+            {toggleFloating && (
+              <IconButton
+                icon="floating"
+                label={
+                  isFloating
+                    ? "Fechar picture-in-picture"
+                    : "Abrir picture-in-picture"
+                }
+                tipAt="above-end"
+                shortcut="P"
+                variant="plain"
+                onClick={toggleFloating}
+              />
+            )}
+            {onToggleFull && (
+              <IconButton
+                icon={isFull ? "leaveFullscreen" : "fullscreen"}
+                label={isFull ? "Sair da tela cheia" : "Tela cheia"}
+                tipAt="above-end"
+                shortcut="F"
+                variant="plain"
+                onClick={onToggleFull}
+              />
+            )}
+          </div>
+        )}
       </figcaption>
     </figure>
   );

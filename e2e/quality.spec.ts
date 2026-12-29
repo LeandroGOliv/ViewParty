@@ -7,6 +7,7 @@ import {
   measureSending,
   newPerson,
   people,
+  pickIn,
   screenOf,
   sentVersions,
   share,
@@ -52,7 +53,7 @@ test("the quality changes without interrupting who watches", {
       element.dataset.mark = "same";
     });
 
-  await ana.getByLabel("Qualidade").selectOption("720p30");
+  await pickIn(ana, "Qualidade da sua tela", "720p, 30 quadros");
   await expect
     .poll(() => receivedHeight(bia), { timeout: LARGE_TIMEOUT })
     .toBe(720);
@@ -61,7 +62,7 @@ test("the quality changes without interrupting who watches", {
     maxFramerate: 30,
   });
 
-  await ana.getByLabel("Qualidade").selectOption("1080p60");
+  await pickIn(ana, "Qualidade da sua tela", "1080p, 60 quadros");
   await expect
     .poll(() => receivedHeight(bia), { timeout: LARGE_TIMEOUT })
     .toBe(1080);
@@ -94,13 +95,12 @@ test("who watches limits only what they receive", { tag: "@alone" }, async ({
       element.dataset.mark = "same";
     });
 
-  const limit = bia.getByLabel("Qualidade recebida: Tela de Ana");
   for (const [option, height] of [
-    ["medium", 360],
-    ["low", 180],
-    ["auto", 1080],
+    ["Média", 360],
+    ["Baixa", 180],
+    ["Automática", 1080],
   ] as const) {
-    await limit.selectOption(option);
+    await pickIn(bia, "Qualidade recebida: Tela de Ana", option);
     await expect
       .poll(() => receivedHeight(bia), { timeout: LARGE_TIMEOUT })
       .toBe(height);

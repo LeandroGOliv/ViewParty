@@ -5,13 +5,17 @@ type Props = Omit<
   ComponentProps<"button">,
   "aria-describedby" | "aria-disabled" | "className" | "disabled"
 > & {
-  variant?: "primary" | "secondary";
+  /** Danger ends something. Plain is for what is over a video. */
+  variant?: "primary" | "secondary" | "danger" | "plain";
+  /** For an icon. See IconButton. */
+  round?: boolean;
   /** Blocks the button and says why. It stays reachable by keyboard. */
   blockedReason?: string | undefined;
 };
 
 export function Button({
   variant = "secondary",
+  round = false,
   type = "button",
   blockedReason,
   onClick,
@@ -25,7 +29,7 @@ export function Button({
       <button
         {...props}
         type={type}
-        className={`${styles.button} ${variant === "primary" ? styles.primary : ""}`}
+        className={`${styles.button} ${styles[variant] ?? ""} ${round ? styles.round : ""}`}
         aria-disabled={blocked || undefined}
         aria-describedby={blocked ? reasonId : undefined}
         onClick={blocked ? (event) => event.preventDefault() : onClick}

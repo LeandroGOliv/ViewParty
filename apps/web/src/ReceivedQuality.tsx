@@ -1,13 +1,12 @@
-import styles from "./ReceivedQuality.module.css";
-import { Select } from "./ui/Select.tsx";
+import { Menu } from "./ui/Menu.tsx";
 
 /** The best version that this person accepts to receive of a stream. */
 export type Limit = "auto" | "medium" | "low";
 
 const OPTIONS: [Limit, string][] = [
-  ["auto", "Qualidade automática"],
-  ["medium", "Qualidade média"],
-  ["low", "Qualidade baixa"],
+  ["auto", "Automática"],
+  ["medium", "Média"],
+  ["low", "Baixa"],
 ];
 
 type Props = {
@@ -18,13 +17,13 @@ type Props = {
 
 export function ReceivedQuality({ streamName, ...props }: Props) {
   return (
-    <div className={styles.quality}>
-      <Select
-        label={`Qualidade recebida: ${streamName}`}
-        hideLabel
-        options={OPTIONS}
-        {...props}
-      />
-    </div>
+    <Menu
+      icon="quality"
+      variant="plain"
+      label={`Qualidade recebida: ${streamName}`}
+      title="Qualidade"
+      options={OPTIONS}
+      {...props}
+    />
   );
 }

@@ -21,12 +21,15 @@ import {
 import { createFakeRoom, createFakeTrack } from "./fake-room.ts";
 import { changeQuality } from "./quality.ts";
 import { RoomView } from "./RoomView.tsx";
+import tileStyles from "./StreamTile.module.css";
 import {
   canCaptureSound,
   canShareScreen,
   startScreenShare,
   stopScreenShare,
 } from "./screen-share.ts";
+
+import buttonStyles from "./ui/Button.module.css";
 
 vi.mock("./camera.ts", () => ({
   canUseCamera: vi.fn(),
@@ -73,6 +76,17 @@ afterEach(() => {
   cleanup();
   localStorage.clear();
 });
+
+/** jsdom does not open the menus, but their options are there. */
+const menuOf = (title: string) =>
+  screen.getByLabelText(title, { selector: '[role="radiogroup"]' });
+const chosenIn = (title: string) =>
+  menuOf(title).querySelector<HTMLInputElement>("input:checked")?.labels?.[0]
+    ?.textContent;
+const pickIn = (title: string, option: string) =>
+  fireEvent.click(within(menuOf(title)).getByLabelText(option));
+const isRed = (button: HTMLElement | null) =>
+  button?.classList.contains(buttonStyles.danger ?? "");
 
 const people = () =>
   within(screen.getByRole("list", { name: "Participantes" }))
@@ -212,6 +226,7 @@ it("removes a screen that ended", () => {
 it("starts and stops the person's own screen, with a preview", async () => {
   const { emit, publish, room } = setup();
 
+  expect(isRed(shareButton())).toBe(false);
   await choose();
   expect(startScreenShare).toHaveBeenCalledExactlyOnceWith(room, "1080p60");
 
@@ -221,6 +236,7 @@ it("starts and stops the person's own screen, with a preview", async () => {
   });
   expect(screenOf("Ana (você)")).not.toBeNull();
   expect(shareButton()?.textContent).toBe("Parar tela");
+  expect(isRed(shareButton())).toBe(true);
 
   fireEvent.click(shareButton() as HTMLElement);
   expect(stopScreenShare).toHaveBeenCalledExactlyOnceWith(room);
@@ -494,8 +510,8 @@ it("remembers the quality, and changes it while sharing", async () => {
     publish("me", Track.Source.ScreenShare);
     emit(RoomEvent.LocalTrackPublished);
   });
-  expect(quality().value).toBe("1080p30");
-  fireEvent.change(quality(), { target: { value: "720p30" } });
+  expect(chosenIn("Qualidade da sua tela")).toBe("1080p, 30 quadros");
+  pickIn("Qualidade da sua tela", "720p, 30 quadros");
   expect(changeQuality).toHaveBeenCalledExactlyOnceWith(room, "720p30");
 
   cleanup();
@@ -507,7 +523,7 @@ it("remembers the quality, and changes it while sharing", async () => {
       onLeave={() => {}}
     />,
   );
-  expect(quality().value).toBe("720p30");
+  expect(chosenIn("Qualidade da sua tela")).toBe("720p, 30 quadros");
 });
 
 const cameraOf = (nickname: string) =>
@@ -558,6 +574,7 @@ it("hides a camera that stopped by itself, for example unplugged", () => {
 it("turns the camera on and off, starting always off", async () => {
   const { emit, publish, room } = setup();
   expect(cameraButton().textContent).toBe("Ligar câmera");
+  expect(isRed(cameraButton())).toBe(false);
   expect(startCamera).not.toHaveBeenCalled();
 
   await act(async () => fireEvent.click(cameraButton()));
@@ -568,8 +585,9 @@ it("turns the camera on and off, starting always off", async () => {
     emit(RoomEvent.LocalTrackPublished);
   });
   expect(cameraButton().textContent).toBe("Desligar câmera");
+  expect(isRed(cameraButton())).toBe(true);
   // There is only one, so there is nothing to choose.
-  expect(screen.queryByLabelText("Câmera")).toBeNull();
+  expect(screen.queryByLabelText("Escolher câmera")).toBeNull();
 
   await act(async () => fireEvent.click(cameraButton()));
   expect(stopCamera).toHaveBeenCalledExactlyOnceWith(room);
@@ -587,13 +605,13 @@ it("lets the person choose among many cameras", async () => {
     emit(RoomEvent.LocalTrackPublished);
   });
 
-  const select = await screen.findByLabelText<HTMLSelectElement>("Câmera");
-  expect(select.value).toBe("a");
+  await screen.findByRole("button", { name: "Escolher câmera" });
+  expect(chosenIn("Câmera")).toBe("Integrada");
   await act(async () => {
-    fireEvent.change(select, { target: { value: "b" } });
+    pickIn("Câmera", "USB");
   });
   expect(switchCamera).toHaveBeenCalledExactlyOnceWith(room, "b");
-  expect(select.value).toBe("b");
+  expect(chosenIn("Câmera")).toBe("USB");
 });
 
 it.each([
@@ -682,7 +700,10 @@ it("leaves the keys to who is choosing something else", () => {
   setupStage();
   fireEvent.keyDown(document.body, { key: "2", ctrlKey: true });
   fireEvent.click(shareButton() as HTMLElement);
-  fireEvent.keyDown(screen.getByLabelText("Qualidade"), { key: "2" });
+  fireEvent.keyDown(
+    screen.getByLabelText("Qualidade", { selector: "select" }),
+    { key: "2" },
+  );
   fireEvent.keyDown(screen.getByRole("dialog"), { key: "2" });
 
   expect(onStage()).toEqual(["Tela de Bia"]);
@@ -752,6 +773,31 @@ it("does not offer full screen where the browser has none", () => {
   expect(screen.queryByRole("button", { name: /tela cheia/i })).toBeNull();
 });
 
+it("hides the controls of the stage while nobody points at the videos", () => {
+  vi.useFakeTimers();
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  setupStage();
+  const videos = screen.getByRole("region", { name: "Transmissões" });
+  const hidden = () =>
+    [...videos.querySelectorAll("figcaption")].map((caption) =>
+      caption.classList.contains(tileStyles.hidden ?? ""),
+    );
+  expect(hidden()).toEqual([false, false, false]);
+
+  act(() => vi.advanceTimersByTime(3000));
+  expect(hidden()).toEqual([true, false, false]);
+  fireEvent.pointerMove(document.body);
+  expect(hidden()).toEqual([true, false, false]);
+
+  fireEvent.pointerMove(videos);
+  expect(hidden()).toEqual([false, false, false]);
+  act(() => vi.advanceTimersByTime(3000));
+  fireEvent.keyDown(document.body, { key: "x" });
+  expect(hidden()).toEqual([false, false, false]);
+});
+
 it("shows the numbers of each video to who presses D", async () => {
   vi.useFakeTimers();
   onTestFinished(() => {
@@ -818,7 +864,7 @@ it("keeps the list on a laptop, where the camera may also tell its side", async 
     emit(RoomEvent.LocalTrackPublished);
   });
 
-  expect(screen.getByLabelText("Câmera")).toBeDefined();
+  expect(screen.getByLabelText("Escolher câmera")).toBeDefined();
 });
 
 it("offers the other side of a phone, instead of the names of its cameras", async () => {
@@ -839,7 +885,7 @@ it("offers the other side of a phone, instead of the names of its cameras", asyn
     emit(RoomEvent.LocalTrackPublished);
   });
 
-  expect(screen.queryByLabelText("Câmera")).toBeNull();
+  expect(screen.queryByLabelText("Escolher câmera")).toBeNull();
   await act(async () =>
     fireEvent.click(
       screen.getByRole("button", { name: "Usar câmera traseira" }),
@@ -1022,42 +1068,37 @@ it("closes the floating window when its stream ends", () => {
 });
 
 const received = (name: string) =>
-  screen.queryByRole<HTMLSelectElement>("combobox", {
-    name: `Qualidade recebida: ${name}`,
-  });
+  screen.queryByRole("button", { name: `Qualidade recebida: ${name}` });
 
 it("limits the quality of one stream, until the person wants the best again", () => {
   const { shared, camera } = setupStage();
-  const choose = (value: string) =>
-    fireEvent.change(received("Tela de Bia") as HTMLElement, {
-      target: { value },
-    });
-  expect(received("Tela de Bia")?.value).toBe("auto");
+  expect(received("Tela de Bia")).not.toBeNull();
+  expect(chosenIn("Qualidade")).toBe("Automática");
 
-  choose("medium");
+  pickIn("Qualidade", "Média");
   expect(shared?.askedSize()).toBe("medium");
-  choose("low");
+  pickIn("Qualidade", "Baixa");
   expect(shared?.askedSize()).toBe("small");
   expect(camera?.askedSize()).toBe("small");
 
-  choose("auto");
+  pickIn("Qualidade", "Automática");
   expect(shared?.askedSize()).toBe("any");
 });
 
 it("remembers the limit of a stream that leaves the stage and comes back", () => {
   const { shared, camera } = setupStage();
-  fireEvent.change(received("Tela de Bia") as HTMLElement, {
-    target: { value: "medium" },
-  });
+  pickIn("Qualidade", "Média");
 
   fireEvent.keyDown(document.body, { key: "2" });
   expect(received("Tela de Bia")).toBeNull();
-  expect(received("Câmera de Bia")?.value).toBe("auto");
+  expect(received("Câmera de Bia")).not.toBeNull();
+  expect(chosenIn("Qualidade")).toBe("Automática");
   expect(shared?.askedSize()).toBe("small");
   expect(camera?.askedSize()).toBe("any");
 
   fireEvent.keyDown(document.body, { key: "1" });
-  expect(received("Tela de Bia")?.value).toBe("medium");
+  expect(received("Tela de Bia")).not.toBeNull();
+  expect(chosenIn("Qualidade")).toBe("Média");
   expect(shared?.askedSize()).toBe("medium");
 });
 

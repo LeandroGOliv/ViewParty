@@ -48,6 +48,8 @@ const RULES = [
   ["border", "background", 3] as const,
   ["border", "surface", 3] as const,
   ["on-accent", "accent", 4.5] as const,
+  ["on-stop", "stop", 4.5] as const,
+  ["stop", "background", 3] as const,
   ...PEOPLE.flatMap((person) => [
     ["on-person", person, 4.5] as const,
     [person, "background", 3] as const,

@@ -1,6 +1,6 @@
 import type { Room } from "livekit-client";
 import { useState } from "react";
-import { QualitySelect } from "./QualitySelect.tsx";
+import { QualityMenu } from "./QualitySelect.tsx";
 import {
   changeQuality,
   type Quality,
@@ -14,7 +14,7 @@ import {
   startScreenShare,
   stopScreenShare,
 } from "./screen-share.ts";
-import { Button } from "./ui/Button.tsx";
+import { IconButton } from "./ui/IconButton.tsx";
 import { Notice } from "./ui/Notice.tsx";
 
 const PROBLEMS: Partial<Record<ShareResult, string>> = {
@@ -52,14 +52,19 @@ export function ShareControls({ room, sharing, full }: Props) {
   if (sharing) {
     return (
       <>
-        <QualitySelect
+        <QualityMenu
           value={quality}
           onChange={(chosen) => {
             choose(chosen);
             changeQuality(room, chosen).catch(console.error);
           }}
         />
-        <Button onClick={() => stopScreenShare(room)}>Parar tela</Button>
+        <IconButton
+          icon="stopScreen"
+          label="Parar tela"
+          variant="danger"
+          onClick={() => stopScreenShare(room)}
+        />
       </>
     );
   }
@@ -71,7 +76,9 @@ export function ShareControls({ room, sharing, full }: Props) {
   return (
     <>
       {problem && <Notice tone="error">{problem}</Notice>}
-      <Button
+      <IconButton
+        icon="screen"
+        label="Mostrar tela"
         variant="primary"
         onClick={() => {
           if (choosing) return;
@@ -79,9 +86,7 @@ export function ShareControls({ room, sharing, full }: Props) {
           setOpen(true);
         }}
         blockedReason={blockedReason}
-      >
-        Mostrar tela
-      </Button>
+      />
       {open && (
         <SharePanel
           blockedReason={blockedReason}
