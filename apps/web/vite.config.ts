@@ -2,14 +2,14 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import react from "@vitejs/plugin-react";
-import { loadEnv, type Plugin, type ServerOptions } from "vite";
+import type { Plugin, ServerOptions } from "vite";
 import { defineConfig } from "vitest/config";
+import { readServerPort } from "./server-port.ts";
 
 const rootDir = fileURLToPath(new URL("../..", import.meta.url));
 
-export default defineConfig(({ mode }) => {
-  // Same variable and default as the server, so both sides agree on the port.
-  const port = loadEnv(mode, rootDir, "PORT").PORT || "3000";
+export default defineConfig(() => {
+  const port = readServerPort(rootDir, process.env);
 
   const proxy = { "/api": `http://localhost:${port}` };
   // Set by scripts/phone.mjs.
