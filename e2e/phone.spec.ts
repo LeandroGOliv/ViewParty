@@ -88,6 +88,7 @@ test("a phone is comfortable in both directions", async ({ browser }) => {
   expect((await boxOf(screenOf(phone, "Bia"))).bottom).toBeLessThan(
     PORTRAIT.height,
   );
+  await expect(phone.getByLabel(/^Qualidade recebida/)).toBeVisible();
 
   // On its side, the picture and the controls fit without scrolling.
   await phone.setViewportSize(LANDSCAPE);

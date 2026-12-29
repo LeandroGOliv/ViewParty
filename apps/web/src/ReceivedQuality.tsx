@@ -1,3 +1,4 @@
+import styles from "./ReceivedQuality.module.css";
 import { Select } from "./ui/Select.tsx";
 
 /** The best version that this person accepts to receive of a stream. */
@@ -17,11 +18,13 @@ type Props = {
 
 export function ReceivedQuality({ streamName, ...props }: Props) {
   return (
-    <Select
-      label={`Qualidade recebida: ${streamName}`}
-      hideLabel
-      options={OPTIONS}
-      {...props}
-    />
+    <div className={styles.quality}>
+      <Select
+        label={`Qualidade recebida: ${streamName}`}
+        hideLabel
+        options={OPTIONS}
+        {...props}
+      />
+    </div>
   );
 }

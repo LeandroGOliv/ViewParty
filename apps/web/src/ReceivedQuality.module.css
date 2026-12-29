@@ -1,0 +1,7 @@
+/* A phone on its side has no room for another line below the picture. The choice stays, and
+   can be changed with the phone upright. */
+@media (max-height: 30rem) and (orientation: landscape) {
+  .quality {
+    display: none;
+  }
+}
