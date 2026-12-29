@@ -82,21 +82,30 @@ Em **Domains > o domínio > DNS Records**, crie três registros do tipo `A` com 
 
 ### 2. LiveKit, no Coolify
 
-1. Crie um projeto `ViewParty` e, nele, um recurso do repositório do GitHub.
-2. Escolha **Docker Compose** em *Build Pack*, com o arquivo `/compose.livekit.yaml` e a
-   branch combinada.
-3. Em **Domains**, dê ao serviço `livekit` o endereço
+1. Crie um projeto `ViewParty` e, nele, um recurso do repositório, conectado por um **GitHub
+   App**, na branch `main`.
+2. Em **General**, escolha **Compose** em *Build strategy* e troque *Docker compose location*
+   para `/compose.livekit.yaml`. O valor que já vem lá, `/compose.yaml`, é o de desenvolvimento.
+   Salve e clique em **Reload Compose**.
+3. No fim da mesma página, desmarque **Escape special characters in labels?** e salve. Com ela
+   marcada, o proxy não recebe o endereço do `turn`.
+4. Em **Domains**, dê ao serviço `livekit` o endereço
    `https://livekit.viewparty.example.com:7880`. O `:7880` é a porta interna: o endereço
-   público continua sem ela.
-4. Preencha as variáveis da tabela acima. Gere o segredo com `openssl rand -hex 32`.
-5. Em **Advanced**, troque *Auto deploy* para **Manual deployments only**.
-6. Clique em **Deploy**.
+   público continua sem ela. Se o Coolify criar também um com `www`, remova: ele não está no
+   DNS, e o certificado falharia.
+5. Preencha as variáveis da tabela acima, na aba de produção. Gere o segredo com
+   `openssl rand -hex 32`.
+6. Em **Advanced**, troque *Auto deploy* para **Manual deployments only** e deixe *Preview
+   Deployments* desligado.
+7. Clique em **Deploy**.
 
 ### 3. App, no Coolify
 
-1. No mesmo projeto, crie outro recurso igual, com o arquivo `/compose.app.yaml`.
-2. Em **Domains**, dê ao serviço `app` o endereço `https://viewparty.example.com:3000`.
-3. Preencha as variáveis. A chave e o segredo são os mesmos do LiveKit.
+1. No mesmo projeto, crie outro recurso igual, com o arquivo `/compose.app.yaml`. Se em
+   **Domains** aparecer o serviço `livekit`, o arquivo está errado ou falta o **Reload Compose**.
+2. Em **Domains**, dê ao serviço `app` o endereço `https://viewparty.example.com:3000`, e
+   remova o com `www`, se houver.
+3. Preencha as variáveis. A chave e o segredo são os mesmos do LiveKit, copiados inteiros.
 4. Troque *Auto deploy* para **Manual deployments only** e clique em **Deploy**.
 
 ### 4. Firewall, na Hostinger
@@ -137,6 +146,8 @@ echo 'net.core.rmem_max=5000000' | sudo tee /etc/sysctl.d/90-livekit.conf
 sudo sysctl --system
 ```
 
+Depois, publique o LiveKit de novo: ele só lê esse espaço ao iniciar.
+
 ### 6. Conferir
 
 Do seu computador, fora da VPS:
@@ -155,6 +166,14 @@ Ele confere certificados, app, LiveKit e portas. O que só dá para testar com p
   # entre em uma sala e assista a uma tela; depois:
   Remove-NetFirewallRule -DisplayName "ViewParty sem UDP"
   ```
+
+### Se algo falhar
+
+| O que aparece | O que fazer |
+|---|---|
+| O app fica em `Restarting` | Em **Runtime Logs**, a linha `Error:` diz qual variável está errada. Corrija e publique de novo |
+| "Site not available" | O serviço não está rodando, ou o endereço foi adicionado depois do último deploy: publique de novo |
+| Só o certificado de `turn` falha | Confira **Escape special characters in labels?** no LiveKit e publique de novo |
 
 ## Publicar uma versão
 
