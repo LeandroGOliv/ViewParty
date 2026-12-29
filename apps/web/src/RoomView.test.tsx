@@ -185,7 +185,7 @@ async function choose() {
 const shareButton = () =>
   screen.queryByRole("button", { name: /^(Mostrar|Parar) tela$/ });
 
-it("shows the screens of the others, and the invite in the header", () => {
+it("shows the screens of the others, and the invite as a button", () => {
   const { add, emit, publish } = setup();
   const track = createFakeTrack();
 

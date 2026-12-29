@@ -9,8 +9,9 @@
   color: #fff;
   font-size: var(--text-small);
   white-space: nowrap;
-  opacity: 0;
   pointer-events: none;
+  /* Out of the page while hidden, or it would make a phone scroll sideways. */
+  display: none;
   transform: translateX(-50%);
 }
 
@@ -25,23 +26,18 @@
   transform: none;
 }
 
-.tip[data-at="below"] {
-  top: calc(100% + var(--space-1));
-  bottom: auto;
-}
-
 :focus-visible > .tip {
-  opacity: 1;
+  display: block;
 }
 
 /* A touch would leave it on the page. */
 @media (hover: hover) {
   :hover > .tip {
-    opacity: 1;
+    display: block;
   }
 }
 
 /* The menu of the button takes the same place. */
 :has(+ :popover-open) > .tip {
-  opacity: 0;
+  display: none;
 }

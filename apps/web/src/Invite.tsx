@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import styles from "./Invite.module.css";
 import { roomPath } from "./route.ts";
 import { Button } from "./ui/Button.tsx";
@@ -10,9 +10,18 @@ type Props = {
   compact?: boolean;
 };
 
+/** How long the message of the compact one stays over the page. */
+const MESSAGE_MS = 5000;
+
 export function Invite({ code, compact }: Props) {
   const [message, setMessage] = useState("");
   const link = location.origin + roomPath(code);
+
+  useEffect(() => {
+    if (!compact || !message) return;
+    const timer = setTimeout(() => setMessage(""), MESSAGE_MS);
+    return () => clearTimeout(timer);
+  }, [compact, message]);
 
   async function copy() {
     try {
@@ -35,7 +44,7 @@ export function Invite({ code, compact }: Props) {
         <IconButton
           icon="link"
           label="Copiar link"
-          tipAt="below"
+          tipAt="above-end"
           onClick={copy}
         />
       ) : (
