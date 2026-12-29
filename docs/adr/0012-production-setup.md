@@ -26,7 +26,8 @@ must not do that.
 
 ## Consequences
 
-- A new version of the app interrupts it for some seconds, but the videos go on.
+- A new version of the app interrupts it for some seconds, but the videos go on. Because of
+  that, it can be automatic (ADR 13).
 - A new version of LiveKit, or of its settings, closes the rooms. It is always manual.
 - The names of the proxy's entry point and certificate resolver are those of Coolify.
 - The lists of LiveKit show neither codes nor links of rooms.
