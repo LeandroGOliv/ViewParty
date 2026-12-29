@@ -106,7 +106,8 @@ Em **Domains > o domínio > DNS Records**, crie três registros do tipo `A` com 
 2. Em **Domains**, dê ao serviço `app` o endereço `https://viewparty.example.com:3000`, e
    remova o com `www`, se houver.
 3. Preencha as variáveis. A chave e o segredo são os mesmos do LiveKit, copiados inteiros.
-4. Troque *Auto deploy* para **Manual deployments only** e clique em **Deploy**.
+4. Troque *Auto deploy* para **Manual deployments only** e clique em **Deploy**. O automático
+   entra depois que tudo passar no passo 6.
 
 ### 4. Firewall, na Hostinger
 
@@ -167,6 +168,36 @@ Ele confere certificados, app, LiveKit e portas. O que só dá para testar com p
   Remove-NetFirewallRule -DisplayName "ViewParty sem UDP"
   ```
 
+### 7. Ligar o deploy automático do app
+
+**Só no recurso do app.** O do LiveKit continua em **Manual deployments only** para sempre,
+porque publicá-lo encerra as salas.
+
+1. Em **Git Source**, confira se a branch é `main` e se *Commit SHA* é `HEAD`.
+2. Em **General**, cole em *Watch paths* a lista abaixo e salve. Ela faz o Coolify publicar só
+   quando muda algo que faz parte do app:
+
+   ```text
+   .dockerignore
+   Dockerfile
+   compose.app.yaml
+   package.json
+   pnpm-lock.yaml
+   pnpm-workspace.yaml
+   tsconfig.base.json
+   e2e/package.json
+   apps/**
+   !apps/**/*.test.*
+   !apps/web/src/fake-room.ts
+   !apps/web/src/ui-test.tsx
+   !apps/web/ui-test.html
+   ```
+
+3. Em **Advanced**, ligue o *Auto deploy*.
+
+A ordem das linhas importa: as que começam com `!` são exceções e ficam no fim. Se a lista mudar
+aqui, cole de novo no Coolify. Com o campo vazio, qualquer merge publica o app.
+
 ### Se algo falhar
 
 | O que aparece | O que fazer |
@@ -177,16 +208,24 @@ Ele confere certificados, app, LiveKit e portas. O que só dá para testar com p
 
 ## Publicar uma versão
 
-- **App:** no Coolify, abra o recurso do app e clique em **Redeploy**.
+- **App:** sozinho, a cada merge na `main` que muda o app. Merges só de documentação ou testes não
+  publicam nada. Acompanhe em **Deployment Logs**. Para publicar à mão, por exemplo depois de
+  mudar uma variável, clique em **Redeploy**.
 - **LiveKit:** antes, confira se há salas em uso com `lk room list` (abaixo). Publicar encerra
   todas.
 
 ## Voltar à versão anterior
 
-1. No GitHub, copie o código do último commit que funcionava.
-2. No Coolify, no recurso do app, em **Git Source**, cole em *Commit SHA* e clique em
-   **Redeploy**.
-3. Depois da correção, volte o campo para `HEAD`. Sem isso, as próximas versões não entram.
+Se a versão nova não puder ser montada, o Coolify mantém a atual no ar, e não é preciso voltar. Se
+ela for montada mas não funcionar, o site fica fora do ar até você voltar. Os vídeos das salas
+abertas continuam.
+
+1. No GitHub, copie o código do último commit da `main` que funcionava.
+2. No Coolify, no recurso do app, troque *Auto deploy* para **Manual deployments only**. Sem isso,
+   o próximo merge publica a `main` de novo, mesmo com um commit fixado.
+3. Em **Git Source**, cole o código em *Commit SHA*, salve e clique em **Redeploy**.
+4. Depois do merge da correção, volte o campo para `HEAD`, clique em **Redeploy** e ligue o *Auto
+   deploy* de novo.
 
 ## Logs
 

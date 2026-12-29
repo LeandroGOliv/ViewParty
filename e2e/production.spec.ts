@@ -42,6 +42,39 @@ const askForRoom = (
     headers: { "X-Forwarded-For": forged, "X-Real-Ip": forged },
   });
 
+const ADDRESSES = {
+  app: "/",
+  livekit: (process.env.LIVEKIT_URL ?? "").replace(/^ws/, "http"),
+};
+
+/**
+ * After a restart, the proxy goes on with the old route for a moment, then takes it away until the
+ * service is healthy. It reads the containers at most every 2 seconds, so one good answer is not
+ * enough.
+ */
+async function expectToAnswer(
+  request: APIRequestContext,
+  ...services: (keyof typeof ADDRESSES)[]
+) {
+  for (const service of services) {
+    const health = () =>
+      docker(
+        "inspect",
+        "--format={{.State.Health.Status}}",
+        containerOf(service),
+      ).trim();
+    await expect.poll(health, { timeout: 60_000 }).toBe("healthy");
+  }
+  await expect(async () => {
+    for (let second = 0; second < 5; second++) {
+      for (const service of services) {
+        expect((await request.get(ADDRESSES[service])).status()).toBe(200);
+      }
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+    }
+  }).toPass({ timeout: 60_000 });
+}
+
 // These tests run in order: they block who tests, stop the services and read all the logs.
 const codes: string[] = [];
 
@@ -97,6 +130,33 @@ test("@production video arrives through TURN alone, over TLS on the port of the 
   expect(new Set(ways)).toEqual(new Set(["tls"]));
 });
 
+test("@production a video goes on while the app is replaced", async ({
+  browser,
+  request,
+}) => {
+  test.setTimeout(180_000);
+  const code = await createRoom();
+  codes.push(code);
+  const ana = await join(browser, code, "Ana");
+  await share(ana);
+  const bia = await join(browser, code, "Bia");
+  await expectToPlay(screenOf(bia, "Ana"));
+
+  // Coolify too stops the old app before it starts the new one.
+  const app = containerOf("app");
+  docker("stop", app);
+  try {
+    await expectToPlay(screenOf(bia, "Ana"));
+  } finally {
+    docker("start", app);
+  }
+
+  await expectToAnswer(request, "app");
+  await expectToPlay(screenOf(bia, "Ana"));
+  const caio = await join(browser, code, "Caio");
+  await expectToPlay(screenOf(caio, "Ana"));
+});
+
 test("@production nobody runs as root, except the proxy, which Coolify brings", () => {
   for (const service of ["app", "livekit"]) {
     const user = docker("exec", containerOf(service), "id", "-u").trim();
@@ -148,26 +208,7 @@ test("@production the services come back by themselves after a failure", async (
     )
     .toBe(201);
 
-  // The proxy goes on with the old route for a moment, then takes it away until the service is
-  // healthy. It reads the containers at most every 2 seconds, so one good answer is not enough.
-  const livekit = (process.env.LIVEKIT_URL ?? "").replace(/^ws/, "http");
-  for (const service of ["app", "livekit"]) {
-    const health = () =>
-      docker(
-        "inspect",
-        "--format={{.State.Health.Status}}",
-        containerOf(service),
-      ).trim();
-    await expect.poll(health, { timeout: 60_000 }).toBe("healthy");
-  }
-  await expect(async () => {
-    for (let second = 0; second < 5; second++) {
-      for (const url of ["/", livekit]) {
-        expect((await request.get(url)).status()).toBe(200);
-      }
-      await new Promise((resolve) => setTimeout(resolve, 1000));
-    }
-  }).toPass({ timeout: 60_000 });
+  await expectToAnswer(request, "app", "livekit");
 });
 
 test("@production the logs keep no password, token or room code", async ({
