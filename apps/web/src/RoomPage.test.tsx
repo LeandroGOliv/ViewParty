@@ -372,7 +372,6 @@ it("asks for the password of a locked room, and keeps it for a reload", async ()
   enter();
   await findRoom();
   expect(vi.mocked(enterRoom).mock.lastCall?.[3]).toBe("sofá");
-  expect(screen.getByText(/^Esta sala tem senha/)).toBeDefined();
 
   // The page goes away without leaving, as in a reload.
   cleanup();

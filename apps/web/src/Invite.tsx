@@ -7,11 +7,9 @@ type Props = {
   code: string;
   /** Only the button, for places where the link itself does not fit. */
   compact?: boolean;
-  /** Whether the room has a password. */
-  locked?: boolean;
 };
 
-export function Invite({ code, compact, locked }: Props) {
+export function Invite({ code, compact }: Props) {
   const [message, setMessage] = useState("");
   const link = location.origin + roomPath(code);
 
@@ -19,11 +17,7 @@ export function Invite({ code, compact, locked }: Props) {
     try {
       // Missing outside HTTPS and localhost, which also ends in the catch.
       await navigator.clipboard.writeText(link);
-      setMessage(
-        locked
-          ? "Link copiado. Mande a senha da sala também."
-          : "Link copiado.",
-      );
+      setMessage("Link copiado.");
     } catch {
       setMessage(
         compact
@@ -36,9 +30,6 @@ export function Invite({ code, compact, locked }: Props) {
   return (
     <div className={`${styles.invite} ${compact ? styles.compact : ""}`}>
       {!compact && <p className={styles.link}>{link}</p>}
-      {!compact && locked && (
-        <p>Esta sala tem senha. Mande a senha junto com o link.</p>
-      )}
       <Button onClick={copy}>Copiar link</Button>
       <p role="status" className={styles.message}>
         {message}

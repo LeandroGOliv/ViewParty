@@ -193,14 +193,7 @@ export function RoomPage({ code, nickname, password = "" }: Props) {
 
   switch (view.name) {
     case "room":
-      return (
-        <RoomView
-          room={view.room}
-          code={code}
-          locked={visit.current.password !== ""}
-          onLeave={leave}
-        />
-      );
+      return <RoomView room={view.room} code={code} onLeave={leave} />;
     case "entrance":
       return (
         <Entrance
