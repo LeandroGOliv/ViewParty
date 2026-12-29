@@ -15,6 +15,8 @@ Run from the root:
 - `pnpm test:integration`, `pnpm test:e2e`: need LiveKit running; CI requires them too
 - `pnpm production`, `pnpm production:test`: the production setup on this computer, and the
   end-to-end tests against it. See [docs/production.md](docs/production.md)
+- `pnpm production:check <site>`: checks the real server from the outside. Never write its
+  domain in the repository, an issue or a PR: they are public
 - `pnpm check`: typecheck, lint and tests. A Git hook runs it before each push
 - `pnpm measure`: compare video codecs. It takes over the screen, except in a rehearsal
 - `pnpm format`: fix formatting and safe lint problems
