@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import styles from "./Invite.module.css";
 import { roomPath } from "./route.ts";
 import { Button } from "./ui/Button.tsx";
+import { IconButton } from "./ui/IconButton.tsx";
 
 type Props = {
   code: string;
@@ -9,9 +10,18 @@ type Props = {
   compact?: boolean;
 };
 
+/** How long the message of the compact one stays over the page. */
+const MESSAGE_MS = 5000;
+
 export function Invite({ code, compact }: Props) {
   const [message, setMessage] = useState("");
   const link = location.origin + roomPath(code);
+
+  useEffect(() => {
+    if (!compact || !message) return;
+    const timer = setTimeout(() => setMessage(""), MESSAGE_MS);
+    return () => clearTimeout(timer);
+  }, [compact, message]);
 
   async function copy() {
     try {
@@ -30,7 +40,16 @@ export function Invite({ code, compact }: Props) {
   return (
     <div className={`${styles.invite} ${compact ? styles.compact : ""}`}>
       {!compact && <p className={styles.link}>{link}</p>}
-      <Button onClick={copy}>Copiar link</Button>
+      {compact ? (
+        <IconButton
+          icon="link"
+          label="Copiar link"
+          tipAt="above-end"
+          onClick={copy}
+        />
+      ) : (
+        <Button onClick={copy}>Copiar link</Button>
+      )}
       <p role="status" className={styles.message}>
         {message}
       </p>

@@ -20,12 +20,16 @@ test("the sound of a screen arrives, with a volume for each person", async ({
   const bia = await join(browser, code, "Bia");
   const caio = await join(browser, code, "Caio");
   await share(ana);
+  // On the stage of Caio, before another one arrives.
+  await expect(soundOf(caio, "Ana")).toHaveJSProperty("muted", false);
   await share(bia);
 
   await expect.poll(() => loudness(caio, "Ana")).toBeGreaterThan(0.01);
   await expect(screenOf(ana, "Ana (você)")).toContainText("Com som");
   await expect(soundOf(ana, "Ana (você)")).toHaveCount(0);
 
+  // The volume opens for who points at the sound.
+  await caio.getByRole("button", { name: "Silenciar Ana" }).hover();
   await caio.getByLabel("Volume de Ana").fill("20");
   await expect(soundOf(caio, "Ana")).toHaveJSProperty("volume", 0.2);
   await expect(soundOf(caio, "Bia")).toHaveJSProperty("volume", 1);

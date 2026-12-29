@@ -79,13 +79,14 @@ export function createFakeRoom(nickname = "Ana") {
       const participant =
         identity === "me" ? me : remoteParticipants.get(identity);
       // As in LiveKit, each of the two requests cancels the other.
-      let asked: "any" | "small" = "any";
+      let asked: "any" | "medium" | "small" = "any";
       participant?.publications.set(source, {
         track,
         isMuted,
         setVideoQuality: (quality: VideoQuality) => {
-          if (quality !== VideoQuality.LOW) throw new Error("not a version");
-          asked = "small";
+          if (quality === VideoQuality.LOW) asked = "small";
+          else if (quality === VideoQuality.MEDIUM) asked = "medium";
+          else throw new Error("not a version");
         },
         setVideoDimensions: () => {
           asked = "any";

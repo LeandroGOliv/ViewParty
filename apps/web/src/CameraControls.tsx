@@ -12,9 +12,9 @@ import {
   stopCamera,
   switchCamera,
 } from "./camera.ts";
-import { Button } from "./ui/Button.tsx";
+import { IconButton } from "./ui/IconButton.tsx";
+import { Menu } from "./ui/Menu.tsx";
 import { Notice } from "./ui/Notice.tsx";
-import { Select } from "./ui/Select.tsx";
 
 const PROBLEMS: Partial<Record<CameraResult, string>> = {
   denied:
@@ -60,16 +60,17 @@ export function CameraControls({ room, on }: { room: Room; on: boolean }) {
           onFlip={() => run(() => flipCamera(room))}
         />
       )}
-      <Button
+      <IconButton
+        icon={on ? "camera" : "cameraOff"}
+        label={on ? "Desligar câmera" : "Ligar câmera"}
+        variant={on ? "danger" : "secondary"}
         onClick={() =>
           run(async () => {
             if (!on) return startCamera(room);
             await stopCamera(room);
           })
         }
-      >
-        {on ? "Desligar câmera" : "Ligar câmera"}
-      </Button>
+      />
     </>
   );
 }
@@ -108,15 +109,21 @@ function CameraSelect({ room, onChoose, onFlip }: SelectProps) {
   const side = findCameraSide(room);
   if (side && window.matchMedia("(pointer: coarse)").matches) {
     return (
-      <Button onClick={onFlip}>
-        {side === "front" ? "Usar câmera traseira" : "Usar câmera frontal"}
-      </Button>
+      <IconButton
+        icon="changeCamera"
+        label={
+          side === "front" ? "Usar câmera traseira" : "Usar câmera frontal"
+        }
+        onClick={onFlip}
+      />
     );
   }
 
   return (
-    <Select
-      label="Câmera"
+    <Menu
+      icon="changeCamera"
+      label="Escolher câmera"
+      title="Câmera"
       value={current}
       options={cameras.map(({ id, name }) => [id, name])}
       onChange={(id) => {

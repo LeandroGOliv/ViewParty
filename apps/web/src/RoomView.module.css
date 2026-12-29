@@ -52,7 +52,21 @@
   font-size: clamp(2rem, 5vw, 3rem);
 }
 
+/* The controls in the middle, and the invite in the corner. */
+.bottom {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.invite {
+  grid-column: 3;
+  justify-self: end;
+}
+
 .controls {
+  grid-column: 2;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -64,7 +78,7 @@
 @media (max-height: 30rem) and (orientation: landscape) {
   .room {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 9.5rem;
+    grid-template-columns: minmax(0, 1fr) auto;
     align-content: start;
     gap: var(--space-2);
     height: auto;
@@ -81,17 +95,35 @@
     grid-column: 1;
   }
 
-  .room > .controls {
+  .room > .bottom {
     position: sticky;
     top: var(--space-2);
-    flex-flow: column;
+    display: flex;
+    flex-direction: column;
     grid-row: 2;
     grid-column: 2;
-    align-items: stretch;
     align-self: start;
+    justify-content: space-between;
     gap: var(--space-2);
-    max-height: calc(100dvh - 2 * var(--space-2));
+    max-width: 9.5rem;
+    height: calc(100dvh - 2 * var(--space-2));
+  }
+
+  .controls {
+    flex-flow: column;
+    justify-content: start;
+    gap: var(--space-2);
+    min-height: 0;
     overflow-y: auto;
+  }
+
+  .invite {
+    align-self: end;
+  }
+
+  /* What this browser cannot do. It can be read with the phone upright. */
+  .controls > p:not([role]) {
+    display: none;
   }
 
   .top {

@@ -1,7 +1,7 @@
 import type { Track } from "livekit-client";
 import { useEffect, useRef, useState } from "react";
 import styles from "./StreamSound.module.css";
-import { Button } from "./ui/Button.tsx";
+import { IconButton } from "./ui/IconButton.tsx";
 
 type Props = {
   track: Track | undefined;
@@ -50,12 +50,14 @@ export function StreamSound({ track, nickname, onStage }: Props) {
           if (currentTarget.muted !== muted) currentTarget.muted = muted;
         }}
       />
-      <Button
-        aria-label={`${muted ? "Ativar som de" : "Silenciar"} ${nickname}`}
+      <IconButton
+        icon={muted ? "muted" : "sound"}
+        label={`${muted ? "Ativar som de" : "Silenciar"} ${nickname}`}
+        tip={muted ? "Ativar som" : "Silenciar"}
+        tipAt="above-start"
+        variant="plain"
         onClick={() => setChosen(muted ? "on" : "off")}
-      >
-        {muted ? "Ativar som" : "Silenciar"}
-      </Button>
+      />
       {canChange && (
         <input
           className={styles.volume}

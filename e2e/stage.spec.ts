@@ -75,6 +75,16 @@ test("the full screen shows only the stage, and closes in many ways", async ({
   const isFull = () => bia.evaluate(() => document.fullscreenElement !== null);
   const leave = bia.getByRole("button", { name: "Sair da tela cheia" });
 
+  // The controls go away while nobody points at the videos, and come back.
+  const controls = stage(bia).locator("figcaption");
+  await expect(controls).toHaveCSS("opacity", "0");
+  await expect(cameraOf(bia, "Ana").locator("figcaption")).toHaveCSS(
+    "opacity",
+    "1",
+  );
+  await stage(bia).hover();
+  await expect(controls).toHaveCSS("opacity", "1");
+
   await bia.getByRole("button", { name: "Tela cheia" }).click();
   await expect(leave).toBeVisible();
   await expect(cameraOf(bia, "Ana")).toBeHidden();
@@ -86,11 +96,10 @@ test("the full screen shows only the stage, and closes in many ways", async ({
     height,
   });
   await expectToPlay(stage(bia));
-  // The controls go away while nobody moves, and come back.
   await bia.mouse.move(10, 10);
-  await expect(bia.locator("figcaption").first()).toHaveCSS("opacity", "0");
+  await expect(controls).toHaveCSS("opacity", "0");
   await bia.mouse.move(50, 50);
-  await expect(bia.locator("figcaption").first()).toHaveCSS("opacity", "1");
+  await expect(controls).toHaveCSS("opacity", "1");
 
   await bia.keyboard.press("2");
   await expect(stage(bia)).toHaveAccessibleName("Câmera de Ana");
@@ -103,6 +112,43 @@ test("the full screen shows only the stage, and closes in many ways", async ({
   await expect.poll(isFull).toBe(true);
   await bia.keyboard.press("f");
   await expect.poll(isFull).toBe(false);
+});
+
+test("the link is copied in the bottom right corner", async ({ browser }) => {
+  const code = await createRoom();
+  const ana = await join(browser, code, "Ana");
+  await ana.context().grantPermissions(["clipboard-write"]);
+  await turnOn(ana);
+  await expect(stage(ana)).toBeVisible();
+  const link = ana.getByRole("button", { name: "Copiar link" });
+  const copied = ana.getByText("Link copiado.");
+
+  for (const size of [
+    { width: 1280, height: 720 },
+    { width: 390, height: 844 },
+    { width: 844, height: 390 },
+  ]) {
+    await ana.setViewportSize(size);
+    const box = await link.boundingBox();
+    const stream = await stage(ana).boundingBox();
+    const leave = await ana.getByRole("button", { name: "Sair" }).boundingBox();
+    if (!box || !stream || !leave) throw new Error("not on the page");
+    // Nothing is closer to the corner, and it is seen without scrolling.
+    expect(size.width - (box.x + box.width)).toBeLessThanOrEqual(16);
+    expect(box.y + box.height).toBeLessThanOrEqual(size.height);
+    expect(box.y).toBeGreaterThanOrEqual(leave.y);
+    expect(box.y + box.height).toBeGreaterThan(stream.y + stream.height - 16);
+
+    await link.click();
+    await expect(copied).toBeVisible();
+    expect(
+      await ana.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth,
+      ),
+    ).toBe(true);
+    // It is over the page, so it goes away.
+    await expect(copied).toBeHidden();
+  }
 });
 
 const SIZES = {
@@ -168,6 +214,7 @@ async function expectGoodLayout(page: Page, size: { width: number }) {
     ),
   ).toBe(true);
   for (const control of await page.locator("figure :is(button, input)").all()) {
+    if (!(await control.isVisible())) continue;
     const { right } = await boxOf(control);
     const tile = await boxOf(control.locator("xpath=ancestor::figure"));
     expect(right).toBeLessThanOrEqual(tile.right);

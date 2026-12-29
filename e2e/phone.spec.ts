@@ -12,6 +12,7 @@ import {
   expectToPlay,
   join,
   people,
+  pickIn,
   screenOf,
   share,
   test,
@@ -59,6 +60,13 @@ async function expectComfortable(page: Page) {
       () => document.documentElement.scrollWidth <= window.innerWidth,
     ),
   ).toBe(true);
+  // The controls of the stage are over its picture.
+  for (const bar of await page.locator("figcaption").all()) {
+    const tile = await boxOf(bar.locator("xpath=ancestor::figure"));
+    const { y, bottom } = await boxOf(bar);
+    expect(y).toBeGreaterThanOrEqual(tile.y);
+    expect(bottom).toBeLessThanOrEqual(tile.bottom);
+  }
   for (const control of await page.locator("button, input, select").all()) {
     if (!(await control.isVisible())) continue;
     const { width, height } = await boxOf(control);
@@ -88,6 +96,7 @@ test("a phone is comfortable in both directions", async ({ browser }) => {
   expect((await boxOf(screenOf(phone, "Bia"))).bottom).toBeLessThan(
     PORTRAIT.height,
   );
+  await expect(phone.getByLabel(/^Qualidade recebida/)).toBeVisible();
 
   // On its side, the picture and the controls fit without scrolling.
   await phone.setViewportSize(LANDSCAPE);
@@ -96,7 +105,29 @@ test("a phone is comfortable in both directions", async ({ browser }) => {
   expect(stage.y).toBeGreaterThanOrEqual(0);
   expect(stage.bottom).toBeLessThanOrEqual(LANDSCAPE.height);
   const video = await boxOf(screenOf(phone, "Bia").locator("video"));
-  expect(video.height).toBeGreaterThan(LANDSCAPE.height * 0.6);
+  expect(video.height).toBeGreaterThan(LANDSCAPE.height * 0.8);
+  // The first touch brings the controls back, and the second one uses them.
+  const controls = screenOf(phone, "Bia").locator("figcaption");
+  await expect(controls).toHaveCSS("opacity", "0");
+  const quality = await boxOf(phone.getByLabel(/^Qualidade recebida/));
+  // A busy phone, which takes long between the finger and the click.
+  await phone.evaluate(() =>
+    document.addEventListener(
+      "pointerdown",
+      () => {
+        const end = performance.now() + 800;
+        while (performance.now() < end);
+      },
+      { once: true },
+    ),
+  );
+  await phone.touchscreen.tap(
+    quality.x + quality.width / 2,
+    quality.y + quality.height / 2,
+  );
+  await expect(controls).toHaveCSS("opacity", "1");
+  await expect(phone.getByRole("radio", { name: "Baixa" })).toBeHidden();
+  await pickIn(phone, "Qualidade recebida: Tela de Bia", "Baixa");
   for (const name of ["Desligar câmera", "Usar câmera traseira", "Sair"]) {
     const { y, bottom } = await boxOf(phone.getByRole("button", { name }));
     expect(y).toBeGreaterThanOrEqual(0);

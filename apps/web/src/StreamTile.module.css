@@ -91,32 +91,45 @@
   font-weight: 700;
 }
 
+/* Over the picture, whose colors nobody knows: always light on dark. */
 .caption {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 0 var(--space-3);
+  gap: var(--space-2);
   min-height: var(--size-control);
-  padding: var(--space-1) var(--space-3);
+  padding: var(--space-8) var(--space-2) var(--space-1) var(--space-3);
+  background: linear-gradient(transparent, rgb(0 0 0 / 80%));
+  color: #fff;
+  pointer-events: none;
+  transition: opacity 200ms;
+  --color-focus: #fff;
+}
+
+.thumbnail .caption {
+  padding: 0 var(--space-2);
+  background: linear-gradient(transparent, rgb(0 0 0 / 70%));
 }
 
 .name {
-  overflow-wrap: anywhere;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kind {
+  flex: none;
+  font-size: var(--text-small);
 }
 
 .actions {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1) var(--space-3);
-  min-width: 0;
-  max-width: 100%;
+  flex: none;
   margin-left: auto;
-}
-
-.kind {
-  color: var(--color-text-muted);
-  font-size: var(--text-small);
+  pointer-events: auto;
 }
 
 /* Only the stage is on the full screen. The sound of the others goes on. */
@@ -130,17 +143,15 @@
   display: none;
 }
 
-/* Over the picture, and hidden while nobody moves. */
-:fullscreen .caption {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  background: rgb(25 22 34 / 85%);
+/* While nobody moves. */
+.hidden:not(:has(:focus-visible, :popover-open)) {
+  opacity: 0;
 }
 
-.hidden:not(:has(:focus-visible)) {
-  opacity: 0;
+@media (prefers-reduced-motion: reduce) {
+  .caption {
+    transition: none;
+  }
 }
 
 /* Phones have no number keys. */
@@ -153,7 +164,7 @@
 @media (max-width: 40rem) and (orientation: portrait),
   (max-height: 30rem) and (orientation: landscape) {
   .stage:not(:fullscreen .stage) {
-    position: static;
+    position: relative;
     grid-row: auto;
     grid-column: 1 / -1;
     order: -1;

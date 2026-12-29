@@ -1,0 +1,43 @@
+.tip {
+  position: absolute;
+  z-index: 1;
+  bottom: calc(100% + var(--space-1));
+  left: 50%;
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-small);
+  background: #000;
+  color: #fff;
+  font-size: var(--text-small);
+  white-space: nowrap;
+  pointer-events: none;
+  /* Out of the page while hidden, or it would make a phone scroll sideways. */
+  display: none;
+  transform: translateX(-50%);
+}
+
+.tip[data-at="above-start"] {
+  left: 0;
+  transform: none;
+}
+
+.tip[data-at="above-end"] {
+  right: 0;
+  left: auto;
+  transform: none;
+}
+
+:focus-visible > .tip {
+  display: block;
+}
+
+/* A touch would leave it on the page. */
+@media (hover: hover) {
+  :hover > .tip {
+    display: block;
+  }
+}
+
+/* The menu of the button takes the same place. */
+:has(+ :popover-open) > .tip {
+  display: none;
+}

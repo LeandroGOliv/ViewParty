@@ -15,11 +15,6 @@
   user-select: all;
 }
 
-.compact {
-  align-items: center;
-  margin-left: auto;
-}
-
 .message {
   flex-basis: 100%;
   min-height: 1.5em;
@@ -27,8 +22,25 @@
   font-size: var(--text-small);
 }
 
+.compact {
+  position: relative;
+}
+
+/* Over the page, above the button and its tip. */
 .compact .message {
-  flex-basis: auto;
-  order: -1;
+  position: absolute;
+  z-index: 2;
+  right: 0;
+  bottom: calc(100% + var(--space-1));
+  width: max-content;
+  max-width: 16rem;
   min-height: 0;
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-small);
+  background: #000;
+  color: #fff;
+}
+
+.compact .message:empty {
+  display: none;
 }

@@ -10,6 +10,7 @@ import { Streams } from "./Streams.tsx";
 import { MAX_SCREENS } from "./screen-share.ts";
 import { ThemeSwitch } from "./ThemeSwitch.tsx";
 import { Button } from "./ui/Button.tsx";
+import { IconButton } from "./ui/IconButton.tsx";
 import { Notice } from "./ui/Notice.tsx";
 import {
   usePeople,
@@ -42,7 +43,6 @@ export function RoomView({ room, code, closesAt, onLeave }: Props) {
       <header className={styles.top}>
         <p className={styles.logo}>ViewParty</p>
         <People people={people} />
-        {onAir && <Invite code={code} compact />}
         <div className={styles.theme}>
           <ThemeSwitch />
         </div>
@@ -82,17 +82,29 @@ export function RoomView({ room, code, closesAt, onLeave }: Props) {
           <Invite code={code} />
         </section>
       )}
-      <div className={styles.controls}>
-        <ShareControls
-          room={room}
-          sharing={screens.some(({ person }) => person.isMe)}
-          full={screens.length >= MAX_SCREENS}
-        />
-        <CameraControls
-          room={room}
-          on={cameras.some(({ person }) => person.isMe)}
-        />
-        <Button onClick={onLeave}>Sair</Button>
+      <div className={styles.bottom}>
+        <div className={styles.controls}>
+          <ShareControls
+            room={room}
+            sharing={screens.some(({ person }) => person.isMe)}
+            full={screens.length >= MAX_SCREENS}
+          />
+          <CameraControls
+            room={room}
+            on={cameras.some(({ person }) => person.isMe)}
+          />
+          <IconButton
+            icon="leave"
+            label="Sair"
+            variant="danger"
+            onClick={onLeave}
+          />
+        </div>
+        {onAir && (
+          <div className={styles.invite}>
+            <Invite code={code} compact />
+          </div>
+        )}
       </div>
     </main>
   );

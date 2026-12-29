@@ -45,12 +45,13 @@ export function useFullscreen(target: RefObject<Element | null>): Fullscreen {
   };
 }
 
-/** True after some time without moving the mouse, touching or typing. */
-export function useIdle(watching: boolean): boolean {
+/** True after some time without pointing at the element, touching it or typing. */
+export function useIdle(target: RefObject<HTMLElement | null>): boolean {
   const [idle, setIdle] = useState(false);
 
   useEffect(() => {
-    if (!watching) return;
+    const element = target.current;
+    if (!element) return;
     let timer: ReturnType<typeof setTimeout>;
     const restart = () => {
       setIdle(false);
@@ -58,14 +59,16 @@ export function useIdle(watching: boolean): boolean {
       timer = setTimeout(() => setIdle(true), IDLE_MS);
     };
     restart();
-    const events = ["pointermove", "pointerdown", "keydown"];
-    for (const event of events) document.addEventListener(event, restart);
+    element.addEventListener("pointermove", restart);
+    element.addEventListener("pointerdown", restart);
+    document.addEventListener("keydown", restart);
     return () => {
       clearTimeout(timer);
-      for (const event of events) document.removeEventListener(event, restart);
-      setIdle(false);
+      element.removeEventListener("pointermove", restart);
+      element.removeEventListener("pointerdown", restart);
+      document.removeEventListener("keydown", restart);
     };
-  }, [watching]);
+  }, [target]);
 
   return idle;
 }

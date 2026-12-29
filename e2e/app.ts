@@ -60,6 +60,13 @@ export async function share(page: Page) {
   await page.getByRole("button", { name: "Escolher o que mostrar" }).click();
 }
 
+/** Opens the menu of a button and chooses one of its options. */
+export async function pickIn(page: Page, button: string, option: string) {
+  await page.getByRole("button", { name: button }).click();
+  await page.getByRole("radio", { name: option }).click();
+  await expect(page.getByRole("radio", { name: option })).toBeHidden();
+}
+
 export async function join(browser: Browser, code: string, nickname: string) {
   const page = await newPerson(browser);
   await enter(page, code, nickname);

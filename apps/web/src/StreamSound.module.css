@@ -1,15 +1,37 @@
 .sound {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
   min-width: 0;
-  max-width: 100%;
+  pointer-events: auto;
 }
 
+/* Opens for who points at the sound, or arrives by the keyboard. */
 .volume {
-  flex: 0 1 7rem;
-  width: 100%;
+  width: 0;
   min-width: 0;
-  min-height: var(--size-control);
+  height: var(--size-control);
+  margin: 0;
+  opacity: 0;
   accent-color: var(--color-accent);
+  transition: width 150ms;
+}
+
+.sound:hover .volume,
+.sound:has(:focus-visible) .volume {
+  width: 5rem;
+  margin: 0 var(--space-2);
+  opacity: 1;
+}
+
+/* A touch screen has the buttons of the device. */
+@media (hover: none) {
+  .volume {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .volume {
+    transition: none;
+  }
 }

@@ -8,6 +8,7 @@ import {
   measureSending,
   newPerson,
   people,
+  pickIn,
   screenOf,
   sentVersions,
   share,
@@ -114,12 +115,13 @@ test("the camera changes on air, is released, and starts off", async ({
   await turnOn(ana);
   await expectToPlay(cameraOf(bia, "Ana"));
 
-  const select = ana.getByLabel("Câmera", { exact: true });
+  // The options are out of sight until the menu opens.
+  const chosen = ana.locator('[role="radiogroup"] label:has(:checked)');
   // Chromium has three fake cameras here, and no frame of the second one, which is in
   // shades of gray, goes through WebRTC.
   const other = "fake_device_2";
-  await expect(select.locator("option:checked")).toHaveText("fake_device_0");
-  await select.selectOption({ label: other });
+  await expect(chosen).toHaveText("fake_device_0");
+  await pickIn(ana, "Escolher câmera", other);
   await expect
     .poll(async () => (await trackStates(ana)).at(-1))
     .toEqual({ kind: "video", label: other, readyState: "live" });
@@ -133,7 +135,7 @@ test("the camera changes on air, is released, and starts off", async ({
 
   // The choice is remembered, but not that the camera was on.
   await turnOn(ana);
-  await expect(select.locator("option:checked")).toHaveText(other);
+  await expect(chosen).toHaveText(other);
   await ana.reload();
   await expect(people(ana)).toHaveCount(2);
   await expect(ana.getByRole("button", { name: "Ligar câmera" })).toBeVisible();
@@ -165,9 +167,7 @@ test("only a camera that faces the person is mirrored, and only for them", async
   await expect(own).toHaveCSS("transform", "matrix(-1, 0, 0, 1, 0, 0)");
   await expect(received).toHaveCSS("transform", "none");
 
-  await ana
-    .getByLabel("Câmera", { exact: true })
-    .selectOption({ label: "fake_device_2" });
+  await pickIn(ana, "Escolher câmera", "fake_device_2");
   await expect(own).toHaveCSS("transform", "none");
   await expect(received).toHaveCSS("transform", "none");
 });

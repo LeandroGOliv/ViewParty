@@ -27,6 +27,35 @@
   filter: brightness(1.1);
 }
 
+.danger {
+  border-color: var(--color-stop);
+  background: var(--color-stop);
+  color: var(--color-on-stop);
+}
+
+.danger:hover {
+  background: var(--color-stop);
+  filter: brightness(1.1);
+}
+
+.plain {
+  border-color: transparent;
+  background: transparent;
+}
+
+.plain:hover {
+  background: rgb(255 255 255 / 20%);
+}
+
+.round {
+  position: relative;
+  flex: none;
+  width: var(--size-control);
+  height: var(--size-control);
+  padding: 0;
+  border-radius: 50%;
+}
+
 .button[aria-disabled="true"] {
   border: 1px dashed var(--color-border);
   background: transparent;
