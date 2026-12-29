@@ -98,13 +98,18 @@ it("checks how full a room is", async () => {
 
 it("gets access to a room", async () => {
   const stub = stubFetch(async () =>
-    Response.json({ url: "ws://livekit", token: "token" }),
+    Response.json({
+      url: "ws://livekit",
+      token: "token",
+      closesInSeconds: 60,
+    }),
   );
 
   expect(await requestAccess("abc", "Ana", "seat")).toEqual({
     status: "allowed",
     url: "ws://livekit",
     token: "token",
+    closesInSeconds: 60,
   });
   expect(stub.mock.calls[0]?.[0]).toBe("/api/rooms/abc/participants");
   expect(stub.mock.calls[0]?.[1]?.body).toBe(

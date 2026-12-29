@@ -16,6 +16,7 @@ function setup() {
     identities: ["ana", "bia"],
     maxParticipants: 6,
     passwordHash: null,
+    closesAt: 60_000,
   }));
   const createAccess = vi.fn<Rooms["createAccess"]>(async () => ({
     url: "ws://livekit",
@@ -211,6 +212,7 @@ it("tells how full a room is", async () => {
     identities: ["ana"],
     maxParticipants: 1,
     passwordHash: null,
+    closesAt: 60_000,
   });
   const full = await app.request("/api/rooms/abc");
   expect(await full.json()).toEqual({
@@ -229,6 +231,7 @@ it("gives access to one room", async () => {
   expect(await response.json()).toEqual({
     url: "ws://livekit",
     token: "token",
+    closesInSeconds: 60,
   });
   expect(createAccess).toHaveBeenCalledExactlyOnceWith("abc", {
     identity: expect.any(String),
@@ -261,6 +264,7 @@ it("lets who is already in a full room come back", async () => {
     identities: [identity],
     maxParticipants: 1,
     passwordHash: null,
+    closesAt: 60_000,
   });
 
   expect((await join("Ana")).status).toBe(200);
@@ -296,6 +300,7 @@ it("gives no access to a full room", async () => {
     identities: ["ana"],
     maxParticipants: 1,
     passwordHash: null,
+    closesAt: 60_000,
   });
 
   const response = await join("Bia");
@@ -341,6 +346,7 @@ async function setupLocked() {
     identities: [],
     maxParticipants: 6,
     passwordHash,
+    closesAt: 60_000,
   });
   return { ...test, passwordHash };
 }
@@ -421,4 +427,20 @@ it("does not count who has not typed the password yet", async () => {
     expect((await join("Bia")).status).toBe(401);
   }
   expect((await join("Bia", SEAT, "abc", "sofá")).status).toBe(200);
+});
+
+it("tells how long the room still lasts", async () => {
+  const { getRoom, join, wait } = setup();
+  const room = { identities: [], maxParticipants: 6, passwordHash: null };
+  getRoom.mockResolvedValue({ ...room, closesAt: 10 * 60_000 });
+  wait(9);
+  expect(await (await join("Ana")).json()).toMatchObject({
+    closesInSeconds: 60,
+  });
+
+  // It is about to be closed.
+  wait(2);
+  expect(await (await join("Ana")).json()).toMatchObject({
+    closesInSeconds: 0,
+  });
 });

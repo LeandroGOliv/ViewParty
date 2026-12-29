@@ -1,5 +1,5 @@
 import type { Room } from "livekit-client";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CameraControls } from "./CameraControls.tsx";
 import { Diagnostics } from "./Diagnostics.tsx";
 import { Invite } from "./Invite.tsx";
@@ -21,16 +21,18 @@ import {
 type Props = {
   room: Room;
   code: string;
+  closesAt: number;
   onLeave: () => void;
 };
 
-export function RoomView({ room, code, onLeave }: Props) {
+export function RoomView({ room, code, closesAt, onLeave }: Props) {
   const people = usePeople(room);
   const { screens, cameras } = useStreams(room, people);
   const streams = [...screens, ...cameras];
   const onAir = streams.length > 0;
   const reconnecting = useReconnecting(room);
   const soundBlocked = useSoundBlocked(room);
+  const closing = useClosing(closesAt);
   const heading = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => heading.current?.focus(), []);
@@ -45,9 +47,15 @@ export function RoomView({ room, code, onLeave }: Props) {
           <ThemeSwitch />
         </div>
       </header>
-      {(reconnecting || soundBlocked) && (
+      {(reconnecting || soundBlocked || closing) && (
         <div className={styles.warnings}>
           {reconnecting && <Notice>Reconectando…</Notice>}
+          {closing && (
+            <Notice>
+              Esta sala fecha às {formatTime(closesAt)}. Para continuar depois
+              disso, crie outra.
+            </Notice>
+          )}
           {soundBlocked && (
             <Button variant="primary" onClick={() => room.startAudio()}>
               Ativar o som
@@ -89,3 +97,24 @@ export function RoomView({ room, code, onLeave }: Props) {
     </main>
   );
 }
+
+const WARNING_MS = 10 * 60_000;
+
+/** Whether the room is about to reach its maximum duration. */
+function useClosing(closesAt: number): boolean {
+  const warnsAt = closesAt - WARNING_MS;
+  const [closing, setClosing] = useState(() => Date.now() >= warnsAt);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setClosing(true), warnsAt - Date.now());
+    return () => clearTimeout(timer);
+  }, [warnsAt]);
+
+  return closing;
+}
+
+const formatTime = (time: number) =>
+  new Date(time).toLocaleTimeString("pt-BR", {
+    hour: "2-digit",
+    minute: "2-digit",
+  });

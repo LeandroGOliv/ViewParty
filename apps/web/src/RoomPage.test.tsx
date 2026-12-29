@@ -23,7 +23,11 @@ let { room, disconnect, emit } = createFakeRoom();
 beforeEach(() => {
   ({ room, disconnect, emit } = createFakeRoom());
   vi.mocked(enterRoom).mockReset();
-  vi.mocked(enterRoom).mockResolvedValue({ status: "entered", room });
+  vi.mocked(enterRoom).mockResolvedValue({
+    status: "entered",
+    room,
+    closesAt: Date.now() + 3_600_000,
+  });
   vi.mocked(checkRoom).mockResolvedValue({
     status: "open",
     participants: 2,
@@ -161,7 +165,11 @@ it("leaves the room when the page changes", async () => {
 });
 
 it("leaves the room when the page changes before the connection ends", async () => {
-  let finish = (_result: { status: "entered"; room: Room }) => {};
+  let finish = (_result: {
+    status: "entered";
+    room: Room;
+    closesAt: number;
+  }) => {};
   vi.mocked(enterRoom).mockReturnValue(
     new Promise((resolve) => {
       finish = resolve;
@@ -172,7 +180,11 @@ it("leaves the room when the page changes before the connection ends", async () 
   await vi.waitFor(() => expect(enterRoom).toHaveBeenCalled());
   unmount();
 
-  finish({ status: "entered", room });
+  finish({
+    status: "entered",
+    room,
+    closesAt: Date.now() + 3_600_000,
+  });
   await vi.waitFor(() => expect(disconnect).toHaveBeenCalledOnce());
 });
 
@@ -376,7 +388,11 @@ it("asks for the password of a locked room, and keeps it for a reload", async ()
   // The page goes away without leaving, as in a reload.
   cleanup();
   ({ room } = createFakeRoom());
-  vi.mocked(enterRoom).mockResolvedValue({ status: "entered", room });
+  vi.mocked(enterRoom).mockResolvedValue({
+    status: "entered",
+    room,
+    closesAt: Date.now() + 3_600_000,
+  });
   render(<RoomPage code="abc" />);
   await findRoom();
   expect(vi.mocked(enterRoom).mock.lastCall?.[3]).toBe("sofá");
@@ -421,4 +437,21 @@ it("who creates a locked room enters directly", async () => {
 
   await findRoom();
   expect(vi.mocked(enterRoom).mock.lastCall?.[3]).toBe("sofá");
+});
+
+it("says that the time is over, and not that the room was empty", async () => {
+  vi.mocked(enterRoom).mockResolvedValue({
+    status: "entered",
+    room,
+    closesAt: Date.now() + 1000,
+  });
+  render(<RoomPage code="abc" />);
+  typeAndEnter("Ana");
+  await findRoom();
+
+  act(() => emit(RoomEvent.Disconnected, DisconnectReason.ROOM_DELETED));
+  await screen.findByRole("heading", { name: "O tempo desta sala acabou" });
+  expect(
+    screen.getByRole("button", { name: "Criar outra sala" }),
+  ).toBeDefined();
 });

@@ -2,7 +2,9 @@ import { isBrowserSupported, Room } from "livekit-client";
 import { checkRoom, type Refusal, requestAccess } from "./api.ts";
 
 export type EnterResult =
-  { status: "entered"; room: Room } | Refusal | { status: "unsupported" };
+  | { status: "entered"; room: Room; closesAt: number }
+  | Refusal
+  | { status: "unsupported" };
 
 export async function enterRoom(
   code: string,
@@ -14,6 +16,7 @@ export async function enterRoom(
 
   const access = await requestAccess(code, nickname, seat, password);
   if (access.status !== "allowed") return access;
+  const closesAt = Date.now() + access.closesInSeconds * 1000;
 
   const room = new Room({
     // Asks for the version that fits the size of each video on this screen, and stops
@@ -23,7 +26,7 @@ export async function enterRoom(
   });
   try {
     await room.connect(access.url, access.token);
-    return { status: "entered", room };
+    return { status: "entered", room, closesAt };
   } catch (error) {
     console.error(error);
     return { status: await findReason(code) };

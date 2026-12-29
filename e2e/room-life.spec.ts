@@ -123,6 +123,21 @@ test("a room where nobody entered expires", async ({ page }) => {
   await expectToExpire(page, await createRoom({ expirySeconds: 2 }));
 });
 
+test("a room closes when its time is over, even with someone inside", async ({
+  page,
+}) => {
+  const code = await createRoom({ maxSeconds: 6 });
+  await enter(page, code, "Ana");
+  await expect(people(page)).toHaveCount(1);
+  await expect(page.getByText(/^Esta sala fecha às/)).toBeVisible();
+
+  await expect(title(page)).toHaveText("O tempo desta sala acabou", {
+    timeout: 30_000,
+  });
+  await page.goto(`/s/${code}`);
+  await expect(title(page)).toHaveText("Esta sala não existe mais");
+});
+
 async function expectToExpire(page: Page, code: string) {
   await expect
     .poll(async () => (await page.request.get(`/api/rooms/${code}`)).status(), {

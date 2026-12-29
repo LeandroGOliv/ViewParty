@@ -79,10 +79,19 @@ const people = () =>
     .getAllByRole("listitem")
     .map((item) => item.textContent);
 
-function setup() {
+const HOUR = 3_600_000;
+
+function setup(closesAt = Date.now() + HOUR) {
   const fake = createFakeRoom("Ana");
   const onLeave = vi.fn();
-  render(<RoomView room={fake.room} code="abc" onLeave={onLeave} />);
+  render(
+    <RoomView
+      room={fake.room}
+      code="abc"
+      closesAt={closesAt}
+      onLeave={onLeave}
+    />,
+  );
   return { ...fake, onLeave };
 }
 
@@ -490,7 +499,14 @@ it("remembers the quality, and changes it while sharing", async () => {
   expect(changeQuality).toHaveBeenCalledExactlyOnceWith(room, "720p30");
 
   cleanup();
-  render(<RoomView room={room} code="abc" onLeave={() => {}} />);
+  render(
+    <RoomView
+      room={room}
+      code="abc"
+      closesAt={Date.now() + HOUR}
+      onLeave={() => {}}
+    />,
+  );
   expect(quality().value).toBe("720p30");
 });
 
@@ -883,4 +899,24 @@ it.each([
 
   expect(screen.queryByRole("button", { name: "Ligar câmera" })).toBeNull();
   expect(screen.getByText(message)).toBeDefined();
+});
+
+it("warns 10 minutes before the room closes", () => {
+  vi.useFakeTimers();
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  vi.setSystemTime(new Date(2026, 0, 1, 20, 0));
+  const warning = () => screen.queryByText(/^Esta sala fecha às 21:00/);
+  setup(new Date(2026, 0, 1, 21, 0).getTime());
+
+  act(() => vi.advanceTimersByTime(50 * 60_000 - 1000));
+  expect(warning()).toBeNull();
+  act(() => vi.advanceTimersByTime(1000));
+  expect(warning()).not.toBeNull();
+});
+
+it("warns at once who arrives near the end", () => {
+  setup(Date.now() + 60_000);
+  expect(screen.getByText(/^Esta sala fecha às/)).toBeDefined();
 });

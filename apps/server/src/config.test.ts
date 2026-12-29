@@ -65,20 +65,25 @@ it("requires the group password", () => {
   );
 });
 
-it("limits a room to 6 people and 30 minutes by default", () => {
+it("limits a room to 6 people, 30 empty minutes and 4 hours by default", () => {
   expect(readRoomLimits({})).toEqual({
     maxParticipants: 6,
     expirySeconds: 1800,
+    maxSeconds: 14_400,
   });
 });
 
 it("reads the limits of a room", () => {
   expect(
-    readRoomLimits({ ROOM_MAX_PARTICIPANTS: "3", ROOM_EXPIRY_SECONDS: "5" }),
-  ).toEqual({ maxParticipants: 3, expirySeconds: 5 });
+    readRoomLimits({
+      ROOM_MAX_PARTICIPANTS: "3",
+      ROOM_EXPIRY_SECONDS: "5",
+      ROOM_MAX_SECONDS: "60",
+    }),
+  ).toEqual({ maxParticipants: 3, expirySeconds: 5, maxSeconds: 60 });
 });
 
-it.each(["ROOM_MAX_PARTICIPANTS", "ROOM_EXPIRY_SECONDS"])(
+it.each(["ROOM_MAX_PARTICIPANTS", "ROOM_EXPIRY_SECONDS", "ROOM_MAX_SECONDS"])(
   "rejects an invalid %s",
   (name) => {
     // LiveKit reads 0 as "no limit".

@@ -75,7 +75,8 @@ export type Refusal = {
     | "unavailable";
 };
 export type AccessResult =
-  { status: "allowed"; url: string; token: string } | Refusal;
+  | { status: "allowed"; url: string; token: string; closesInSeconds: number }
+  | Refusal;
 
 export async function requestAccess(
   code: string,

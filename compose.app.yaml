@@ -13,6 +13,7 @@ services:
       LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:?}
       ROOM_MAX_PARTICIPANTS: ${ROOM_MAX_PARTICIPANTS:-6}
       ROOM_EXPIRY_SECONDS: ${ROOM_EXPIRY_SECONDS:-1800}
+      ROOM_MAX_SECONDS: ${ROOM_MAX_SECONDS:-14400}
       # The port is not published: visitors only arrive through the proxy.
       BEHIND_PROXY: "true"
     expose:

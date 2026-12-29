@@ -3,7 +3,8 @@
 Use these terms in code, tests and documents.
 
 - **Room:** a disposable place where participants share screens and webcams. It
-  expires some time after it becomes empty, or if nobody joins.
+  expires some time after it becomes empty, or if nobody joins, and closes when it reaches its
+  maximum duration, even with people inside.
 - **Room code:** the long random identifier of a room, carried by its link. Knowing
   it is enough to join.
 - **Group password:** the single password, shared by the group of friends, required
