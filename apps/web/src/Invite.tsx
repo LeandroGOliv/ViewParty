@@ -2,6 +2,7 @@ import { useState } from "react";
 import styles from "./Invite.module.css";
 import { roomPath } from "./route.ts";
 import { Button } from "./ui/Button.tsx";
+import { IconButton } from "./ui/IconButton.tsx";
 
 type Props = {
   code: string;
@@ -30,7 +31,16 @@ export function Invite({ code, compact }: Props) {
   return (
     <div className={`${styles.invite} ${compact ? styles.compact : ""}`}>
       {!compact && <p className={styles.link}>{link}</p>}
-      <Button onClick={copy}>Copiar link</Button>
+      {compact ? (
+        <IconButton
+          icon="link"
+          label="Copiar link"
+          tipAt="below"
+          onClick={copy}
+        />
+      ) : (
+        <Button onClick={copy}>Copiar link</Button>
+      )}
       <p role="status" className={styles.message}>
         {message}
       </p>

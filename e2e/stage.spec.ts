@@ -75,6 +75,16 @@ test("the full screen shows only the stage, and closes in many ways", async ({
   const isFull = () => bia.evaluate(() => document.fullscreenElement !== null);
   const leave = bia.getByRole("button", { name: "Sair da tela cheia" });
 
+  // The controls go away while nobody points at the videos, and come back.
+  const controls = stage(bia).locator("figcaption");
+  await expect(controls).toHaveCSS("opacity", "0");
+  await expect(cameraOf(bia, "Ana").locator("figcaption")).toHaveCSS(
+    "opacity",
+    "1",
+  );
+  await stage(bia).hover();
+  await expect(controls).toHaveCSS("opacity", "1");
+
   await bia.getByRole("button", { name: "Tela cheia" }).click();
   await expect(leave).toBeVisible();
   await expect(cameraOf(bia, "Ana")).toBeHidden();
@@ -86,11 +96,10 @@ test("the full screen shows only the stage, and closes in many ways", async ({
     height,
   });
   await expectToPlay(stage(bia));
-  // The controls go away while nobody moves, and come back.
   await bia.mouse.move(10, 10);
-  await expect(bia.locator("figcaption").first()).toHaveCSS("opacity", "0");
+  await expect(controls).toHaveCSS("opacity", "0");
   await bia.mouse.move(50, 50);
-  await expect(bia.locator("figcaption").first()).toHaveCSS("opacity", "1");
+  await expect(controls).toHaveCSS("opacity", "1");
 
   await bia.keyboard.press("2");
   await expect(stage(bia)).toHaveAccessibleName("Câmera de Ana");
@@ -168,6 +177,7 @@ async function expectGoodLayout(page: Page, size: { width: number }) {
     ),
   ).toBe(true);
   for (const control of await page.locator("figure :is(button, input)").all()) {
+    if (!(await control.isVisible())) continue;
     const { right } = await boxOf(control);
     const tile = await boxOf(control.locator("xpath=ancestor::figure"));
     expect(right).toBeLessThanOrEqual(tile.right);

@@ -13,7 +13,7 @@ import type { Stream } from "./use-room.ts";
 export function Streams({ streams }: { streams: Stream[] }) {
   const section = useRef<HTMLElement>(null);
   const { active: isFull, toggle: toggleFull } = useFullscreen(section);
-  const idle = useIdle(isFull);
+  const idle = useIdle(section);
   const [saved, setStage] = useState<Stage>();
   const stage = followStage(
     saved,
@@ -35,7 +35,7 @@ export function Streams({ streams }: { streams: Stream[] }) {
   return (
     <section
       ref={section}
-      className={`${styles.streams} ${idle ? styles.idle : ""}`}
+      className={`${styles.streams} ${isFull && idle ? styles.idle : ""}`}
       aria-label="Transmissões"
     >
       <div

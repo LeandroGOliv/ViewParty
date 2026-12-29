@@ -10,6 +10,7 @@ import { Streams } from "./Streams.tsx";
 import { MAX_SCREENS } from "./screen-share.ts";
 import { ThemeSwitch } from "./ThemeSwitch.tsx";
 import { Button } from "./ui/Button.tsx";
+import { IconButton } from "./ui/IconButton.tsx";
 import { Notice } from "./ui/Notice.tsx";
 import {
   usePeople,
@@ -92,7 +93,12 @@ export function RoomView({ room, code, closesAt, onLeave }: Props) {
           room={room}
           on={cameras.some(({ person }) => person.isMe)}
         />
-        <Button onClick={onLeave}>Sair</Button>
+        <IconButton
+          icon="leave"
+          label="Sair"
+          variant="danger"
+          onClick={onLeave}
+        />
       </div>
     </main>
   );
