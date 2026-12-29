@@ -13,10 +13,46 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # The ruleset of main requires this job by name.
+  # The ruleset of main requires this job by name. It runs even when the others fail, because
+  # GitHub accepts a required job that was skipped.
   checks:
+    needs: [tests, webkit]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - run: test "$RESULTS" = "success success"
+        env:
+          RESULTS: ${{ needs.tests.result }} ${{ needs.webkit.result }}
+
+  # WebKit needs 200 MB of Ubuntu packages, which sometimes take many minutes to arrive. This
+  # image already has them. Its tests have no video, so they do not need LiveKit.
+  webkit:
+    runs-on: ubuntu-24.04
+    container: mcr.microsoft.com/playwright:v1.66.1-noble
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test:e2e --project=webkit
+      # The same screens, as they are built for production.
+      - run: pnpm build
+      - run: |
+          WEB_FOLDER=apps/web/dist node --env-file=.env.example apps/server/src/index.ts &
+          E2E_PRODUCTION=http://localhost:3000 pnpm test:e2e --project=webkit
+
+  tests:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    env:
+      E2E_WITHOUT_WEBKIT: "true"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -34,9 +70,9 @@ jobs:
       # Firefox on Linux does not reach a LiveKit that announces 127.0.0.1.
       - run: LIVEKIT_NODE_IP=$(hostname -I | cut -d' ' -f1) LIVEKIT_MEDIA_BIND=0.0.0.0 pnpm livekit
       - run: pnpm test:integration
-      - run: pnpm --filter @viewparty/e2e exec playwright install --with-deps --only-shell chromium firefox webkit
-      # Firefox needs somewhere to play the sound. This is an output that nobody hears.
-      - run: sudo apt-get install --yes pulseaudio && pulseaudio --start --exit-idle-time=-1
+      # What Chromium and Firefox need from the system is already on this machine.
+      - run: pnpm --filter @viewparty/e2e exec playwright install --only-shell chromium firefox
+      - run: scripts/ci-sound.sh
       - run: pnpm test:e2e
       - name: LiveKit logs
         if: failure()
@@ -53,6 +89,8 @@ jobs:
   production:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
+    env:
+      E2E_WITHOUT_WEBKIT: "true"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -64,8 +102,9 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm production
-      - run: pnpm --filter @viewparty/e2e exec playwright install --with-deps --only-shell chromium firefox webkit
-      - run: sudo apt-get install --yes pulseaudio && pulseaudio --start --exit-idle-time=-1
+      # What Chromium and Firefox need from the system is already on this machine.
+      - run: pnpm --filter @viewparty/e2e exec playwright install --only-shell chromium firefox
+      - run: scripts/ci-sound.sh
       - run: pnpm production:test
       - name: Logs of the services
         if: failure()

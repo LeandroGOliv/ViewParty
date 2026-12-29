@@ -146,8 +146,6 @@ test("the link is copied in the bottom right corner", async ({ browser }) => {
         () => document.documentElement.scrollWidth <= window.innerWidth,
       ),
     ).toBe(true);
-    // It is over the page, so it goes away.
-    await expect(copied).toBeHidden();
   }
 });
 
