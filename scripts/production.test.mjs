@@ -25,3 +25,14 @@ test("production has no default secrets", () => {
     assert.doesNotMatch(files, new RegExp(`\\$\\{${name}(:?-|\\})`));
   }
 });
+
+test("the proxy for trying production uses only the address of this computer", () => {
+  // Some machines of GitHub already have a program on the port 443 of 127.0.0.2.
+  const [, ports] =
+    read("../infra/production.local.yaml").match(/ports:\n((?: +- .*\n)+)/) ??
+    [];
+  assert.deepEqual(ports?.match(/"[^"]+"/g), [
+    '"127.0.0.1:80:80"',
+    '"127.0.0.1:443:443"',
+  ]);
+});
