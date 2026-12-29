@@ -111,7 +111,9 @@ export function StreamTile({
             ))}
           {!isThumbnail && toggleFloating && (
             <Button onClick={toggleFloating} aria-keyshortcuts="P">
-              {isFloating ? "Fechar janela flutuante" : "Janela flutuante"}
+              {isFloating
+                ? "Fechar picture-in-picture"
+                : "Abrir picture-in-picture"}
             </Button>
           )}
           {!isThumbnail && onToggleFull && (
