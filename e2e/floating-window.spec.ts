@@ -25,13 +25,13 @@ test("a floating stream keeps the best version, and closes when it ends", {
   await expectToPlay(shared);
 
   const open = bia.getByRole("button", {
-    name: "Janela flutuante",
+    name: "Abrir picture-in-picture",
     exact: true,
   });
   await open.click();
   await expect.poll(() => isFloating(bia)).toBe(true);
   await expect(
-    bia.getByRole("button", { name: "Fechar janela flutuante" }),
+    bia.getByRole("button", { name: "Fechar picture-in-picture" }),
   ).toBeVisible();
   // As the window itself does it.
   await bia.evaluate(() => document.exitPictureInPicture());

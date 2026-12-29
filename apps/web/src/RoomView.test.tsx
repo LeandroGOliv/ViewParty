@@ -955,7 +955,7 @@ function fakeFloatingWindow() {
   return { play, close: () => act(() => change(null)) };
 }
 
-const floatingButton = (name = "Janela flutuante") =>
+const floatingButton = (name = "Abrir picture-in-picture") =>
   screen.queryByRole("button", { name });
 const videoOnStage = () =>
   document.querySelector('figure[aria-current="true"] video');
@@ -966,7 +966,7 @@ it("floats the stage, and brings it back by the button or a key", () => {
 
   fireEvent.click(floatingButton() as HTMLElement);
   expect(document.pictureInPictureElement).toBe(videoOnStage());
-  fireEvent.click(floatingButton("Fechar janela flutuante") as HTMLElement);
+  fireEvent.click(floatingButton("Fechar picture-in-picture") as HTMLElement);
   expect(document.pictureInPictureElement).toBeNull();
 
   fireEvent.keyDown(document.body, { key: "p" });
