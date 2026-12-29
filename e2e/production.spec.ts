@@ -148,14 +148,26 @@ test("@production the services come back by themselves after a failure", async (
     )
     .toBe(201);
 
-  // The app talks to LiveKit directly. Browsers go through the proxy, which takes longer to
-  // find it again.
+  // The proxy goes on with the old route for a moment, then takes it away until the service is
+  // healthy. It reads the containers at most every 2 seconds, so one good answer is not enough.
   const livekit = (process.env.LIVEKIT_URL ?? "").replace(/^ws/, "http");
-  await expect
-    .poll(async () => (await request.get(livekit)).status(), {
-      timeout: 60_000,
-    })
-    .toBe(200);
+  for (const service of ["app", "livekit"]) {
+    const health = () =>
+      docker(
+        "inspect",
+        "--format={{.State.Health.Status}}",
+        containerOf(service),
+      ).trim();
+    await expect.poll(health, { timeout: 60_000 }).toBe("healthy");
+  }
+  await expect(async () => {
+    for (let second = 0; second < 5; second++) {
+      for (const url of ["/", livekit]) {
+        expect((await request.get(url)).status()).toBe(200);
+      }
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+    }
+  }).toPass({ timeout: 60_000 });
 });
 
 test("@production the logs keep no password, token or room code", async ({
