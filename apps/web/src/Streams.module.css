@@ -24,6 +24,8 @@
 
 .streams:fullscreen {
   background: #000;
+  /* The color of the page may be the one of the light theme. */
+  color: var(--color-text);
 }
 
 .streams:fullscreen .grid {

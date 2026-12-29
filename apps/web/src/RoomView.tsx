@@ -8,6 +8,7 @@ import styles from "./RoomView.module.css";
 import { ShareControls } from "./ShareControls.tsx";
 import { Streams } from "./Streams.tsx";
 import { MAX_SCREENS } from "./screen-share.ts";
+import { ThemeSwitch } from "./ThemeSwitch.tsx";
 import { Button } from "./ui/Button.tsx";
 import { Notice } from "./ui/Notice.tsx";
 import {
@@ -36,6 +37,9 @@ export function RoomView({ room, code, onLeave }: Props) {
         <p className={styles.logo}>ViewParty</p>
         <People people={people} />
         {onAir && <Invite code={code} compact />}
+        <div className={styles.theme}>
+          <ThemeSwitch />
+        </div>
       </header>
       {(reconnecting || soundBlocked) && (
         <div className={styles.warnings}>

@@ -17,6 +17,10 @@
   font: 700 var(--text-heading) / 1 var(--font-display);
 }
 
+.theme {
+  margin-left: auto;
+}
+
 .empty {
   display: grid;
   flex: 1;

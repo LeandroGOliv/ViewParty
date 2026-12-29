@@ -26,6 +26,8 @@ schemes.
 
 ## Consequences
 
-- A unit test checks the contrast of the tokens against WCAG AA.
-- A light theme (#18) can replace the values of the colors without touching components.
+- A unit test checks the contrast of the tokens of both themes against WCAG AA.
+- The light theme (#18), "Lavanda", only replaces the values of the colors. The dark one stays the
+  default, and a video on the full screen is dark in both. `index.html` applies the saved choice
+  before the page is drawn.
 - The sofa, the stage and the number keys are built by the issues of their screens.

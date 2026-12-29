@@ -1,10 +1,17 @@
 .door {
+  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1.35fr) minmax(18rem, 1fr);
   align-items: center;
   gap: var(--space-8) 4rem;
   min-height: 100dvh;
   padding: var(--space-8) clamp(1.25rem, 6vw, 6rem);
+}
+
+.theme {
+  position: absolute;
+  top: var(--space-4);
+  right: var(--space-4);
 }
 
 .scene {
@@ -42,6 +49,8 @@
   .door {
     grid-template-columns: minmax(0, 1fr);
     align-content: start;
+    /* Below the theme, which stays at the corner. */
+    padding-top: calc(var(--size-control) + 2 * var(--space-4));
   }
 
   .scene {

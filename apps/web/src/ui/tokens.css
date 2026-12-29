@@ -1,6 +1,8 @@
 /* Based on the Omni editor theme. Names say what a value is for, not what it looks
-   like, so that a light theme can replace the colors later. */
-:root {
+   like, so that the light theme only replaces the colors. A video that fills the screen
+   is dark in both. */
+:root,
+:fullscreen {
   color-scheme: dark;
 
   --color-background: #191622;
@@ -25,7 +27,36 @@
   --color-person-5: #ffb3d1;
   --color-person-6: #ffd166;
   --color-on-person: #1b1111;
+}
 
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  --color-background: #f3effa;
+  --color-surface: #ffffff;
+  --color-raised: #e5def3;
+  --color-border: #83749f;
+  --color-text: #251d36;
+  --color-text-muted: #5a4f70;
+  --color-accent: #137a3a;
+  --color-on-accent: #ffffff;
+  --color-danger: #b0261b;
+  --color-focus: #251d36;
+
+  --color-sofa: #d65aa3;
+  --color-sofa-light: #ff79c6;
+
+  /* One per participant of a full room. */
+  --color-person-1: #c23f27;
+  --color-person-2: #2f7d38;
+  --color-person-3: #7a4bd0;
+  --color-person-4: #1b6fb3;
+  --color-person-5: #bd3676;
+  --color-person-6: #8a6100;
+  --color-on-person: #ffffff;
+}
+
+:root {
   --font-display: "Baloo 2 Variable", system-ui, sans-serif;
   --font-body: "Nunito Sans Variable", system-ui, sans-serif;
 
