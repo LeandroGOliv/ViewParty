@@ -148,18 +148,6 @@
   opacity: 0;
 }
 
-/* The first touch only shows the controls, without pressing what nobody sees. They come
-   back when the finger arrives, so they wait until it has left. */
-@media (hover: none) {
-  .caption > div {
-    transition: pointer-events 0s 400ms allow-discrete;
-  }
-
-  .hidden:not(:has(:focus-visible, :popover-open)) > div {
-    pointer-events: none;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .caption {
     transition: none;

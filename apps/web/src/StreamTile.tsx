@@ -61,6 +61,8 @@ export function StreamTile({
     if (key === "p" && !isThumbnail) toggleFloating?.();
   });
 
+  const touchedHidden = useRef(false);
+
   return (
     <figure
       ref={tile}
@@ -98,6 +100,18 @@ export function StreamTile({
       </div>
       <figcaption
         className={`${styles.caption} ${idle && !isThumbnail ? styles.hidden : ""}`}
+        // The first touch only shows the controls, without pressing what nobody sees.
+        onPointerDownCapture={({ currentTarget, pointerType }) => {
+          touchedHidden.current =
+            pointerType === "touch" &&
+            getComputedStyle(currentTarget).opacity === "0";
+        }}
+        onClickCapture={(event) => {
+          if (!touchedHidden.current) return;
+          touchedHidden.current = false;
+          event.preventDefault();
+          event.stopPropagation();
+        }}
       >
         {stream.hasSound && !isMe && (
           <StreamSound
