@@ -177,9 +177,17 @@ test("a version that nobody watches is not sent", { tag: "@alone" }, async ({
   // A small window needs only the small version.
   await bia.setViewportSize({ width: 400, height: 500 });
   await expect.poll(active, { timeout: 20_000 }).toEqual([true, true, false]);
-  const before = await sentVersions(ana);
   const bytes = async (index: number) =>
     (await sentVersions(ana))[index]?.bytes;
+  // The last pictures of the large version may still be leaving.
+  await expect
+    .poll(async () => {
+      const last = await bytes(2);
+      await ana.waitForTimeout(1000);
+      return (await bytes(2)) === last;
+    })
+    .toBe(true);
+  const before = await sentVersions(ana);
   await expect.poll(() => bytes(1)).toBeGreaterThan(before[1]?.bytes ?? 0);
   expect(await bytes(2)).toBe(before[2]?.bytes);
 });
