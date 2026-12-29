@@ -2,22 +2,35 @@ import { serve } from "@hono/node-server";
 import { getConnInfo } from "@hono/node-server/conninfo";
 import { createApp } from "./app.ts";
 import {
+  readBehindProxy,
   readGroupPassword,
   readLiveKitConfig,
   readPort,
   readRoomLimits,
 } from "./config.ts";
 import { createLiveKit } from "./livekit.ts";
+import { findOrigin } from "./origin.ts";
+import { addSite } from "./site.ts";
 
-const app = createApp({
+const behindProxy = readBehindProxy(process.env);
+// The built web app. Only in production.
+const webFolder = process.env.WEB_FOLDER;
+
+const api = createApp({
   groupPassword: readGroupPassword(process.env),
   rooms: createLiveKit(
     readLiveKitConfig(process.env),
     readRoomLimits(process.env),
   ),
-  // The address of the connection. Behind a proxy it is the proxy's: see issue #15.
-  getOrigin: (c) => getConnInfo(c).remote.address ?? "unknown",
+  getOrigin: (c) =>
+    findOrigin(
+      getConnInfo(c).remote.address,
+      c.req.header("X-Forwarded-For"),
+      behindProxy,
+    ),
 });
+
+const app = webFolder ? addSite(api, webFolder) : api;
 
 serve({ fetch: app.fetch, port: readPort(process.env) }, ({ port }) => {
   console.log(`Server listening on http://localhost:${port}`);

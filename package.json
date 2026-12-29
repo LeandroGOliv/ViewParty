@@ -20,6 +20,9 @@
     "test:integration": "pnpm --filter @viewparty/server test:integration",
     "test:e2e": "pnpm --filter @viewparty/e2e test:e2e",
     "measure": "pnpm --filter @viewparty/e2e measure",
+    "production": "node scripts/production.mjs up",
+    "production:stop": "node scripts/production.mjs down",
+    "production:test": "node scripts/production.mjs test",
     "livekit": "docker compose up --detach --wait",
     "livekit:stop": "docker compose down"
   },

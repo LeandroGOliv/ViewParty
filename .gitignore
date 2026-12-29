@@ -15,3 +15,6 @@ e2e/measure/results
 
 # Certificate of pnpm dev:phone
 .phone
+
+# Certificate and secrets of pnpm production
+.production

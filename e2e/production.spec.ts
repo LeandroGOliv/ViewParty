@@ -1,0 +1,196 @@
+import { spawnSync } from "node:child_process";
+import { type APIRequestContext, expect } from "@playwright/test";
+import {
+  createRoom,
+  enter,
+  expectToPlay,
+  join,
+  newPerson,
+  screenOf,
+  share,
+  test,
+} from "./app.ts";
+
+const PROJECT = "viewparty-production";
+const PASSWORD = process.env.GROUP_PASSWORD ?? "";
+
+/** What it says, errors included: services write their logs in both places. */
+function docker(...args: string[]): string {
+  const { status, stdout, stderr } = spawnSync("docker", args, {
+    encoding: "utf8",
+    maxBuffer: 100_000_000,
+  });
+  if (status !== 0) throw new Error(`docker ${args[0]} failed: ${stderr}`);
+  return stdout + stderr;
+}
+
+const containerOf = (service: string) =>
+  docker(
+    "ps",
+    "--quiet",
+    `--filter=label=com.docker.compose.project=${PROJECT}`,
+    `--filter=label=com.docker.compose.service=${service}`,
+  ).trim();
+
+const askForRoom = (
+  request: APIRequestContext,
+  password: string,
+  forged: string,
+) =>
+  request.post("/api/rooms", {
+    data: { password },
+    headers: { "X-Forwarded-For": forged, "X-Real-Ip": forged },
+  });
+
+// These tests run in order: they block who tests, stop the services and read all the logs.
+const codes: string[] = [];
+
+test("@production video arrives through TURN alone, over TLS on the port of the site", async ({
+  browser,
+}) => {
+  const code = await createRoom();
+  codes.push(code);
+  const ana = await join(browser, code, "Ana");
+  await share(ana);
+
+  const bia = await newPerson(browser);
+  await bia.addInitScript(() => {
+    const connections: RTCPeerConnection[] = [];
+    Object.assign(window, { connections });
+    const Original = window.RTCPeerConnection;
+    const relayOnly = (configuration: RTCConfiguration = {}) => ({
+      ...configuration,
+      iceTransportPolicy: "relay" as const,
+    });
+    window.RTCPeerConnection = class extends Original {
+      constructor(configuration?: RTCConfiguration) {
+        super(relayOnly(configuration));
+        connections.push(this);
+      }
+      override setConfiguration(configuration?: RTCConfiguration) {
+        super.setConfiguration(relayOnly(configuration));
+      }
+    };
+  });
+  await enter(bia, code, "Bia");
+  await expectToPlay(screenOf(bia, "Ana"));
+
+  const ways = await bia.evaluate(async () => {
+    const connections: RTCPeerConnection[] = Reflect.get(window, "connections");
+    const found: (string | undefined)[] = [];
+    for (const connection of connections) {
+      const stats = await connection.getStats();
+      for (const report of stats.values()) {
+        if (report.type !== "transport" || !report.selectedCandidatePairId) {
+          continue;
+        }
+        const pair = stats.get(report.selectedCandidatePairId);
+        const local = stats.get(pair?.localCandidateId);
+        // Only what goes through TURN has it. The type of the candidate does not tell: the
+        // network of Docker changes the address on the way, and it stops being "relay".
+        found.push(local?.relayProtocol);
+      }
+    }
+    return found;
+  });
+  expect(ways.length).toBeGreaterThan(0);
+  expect(new Set(ways)).toEqual(new Set(["tls"]));
+});
+
+test("@production nobody runs as root, except the proxy, which Coolify brings", () => {
+  for (const service of ["app", "livekit"]) {
+    const user = docker("exec", containerOf(service), "id", "-u").trim();
+    expect(user, service).not.toBe("0");
+  }
+});
+
+test("@production a forged address does not escape the limit of wrong passwords", async ({
+  request,
+}) => {
+  const answers: number[] = [];
+  for (let attempt = 1; attempt <= 11; attempt++) {
+    const response = await askForRoom(
+      request,
+      "errada",
+      `198.51.100.${attempt}`,
+    );
+    answers.push(response.status());
+  }
+
+  expect(answers.at(-1)).toBe(429);
+  expect(answers[0]).toBe(401);
+});
+
+test("@production the services come back by themselves after a failure", async ({
+  request,
+}) => {
+  test.setTimeout(180_000);
+  for (const service of ["app", "livekit"]) {
+    const container = containerOf(service);
+    const restarts = () =>
+      Number(docker("inspect", "--format={{.RestartCount}}", container));
+    const before = restarts();
+    docker("exec", container, "kill", "1");
+    await expect.poll(restarts, { timeout: 30_000 }).toBeGreaterThan(before);
+  }
+
+  await expect
+    .poll(
+      async () => {
+        // The test above blocked this address, but restarting forgets it.
+        const response = await askForRoom(request, PASSWORD, "198.51.100.1");
+        if (response.status() === 201) {
+          codes.push((await response.json()).code);
+        }
+        return response.status();
+      },
+      { timeout: 60_000 },
+    )
+    .toBe(201);
+
+  // The proxy goes on with the old route for a moment, then takes it away until the service is
+  // healthy. It reads the containers at most every 2 seconds, so one good answer is not enough.
+  const livekit = (process.env.LIVEKIT_URL ?? "").replace(/^ws/, "http");
+  for (const service of ["app", "livekit"]) {
+    const health = () =>
+      docker(
+        "inspect",
+        "--format={{.State.Health.Status}}",
+        containerOf(service),
+      ).trim();
+    await expect.poll(health, { timeout: 60_000 }).toBe("healthy");
+  }
+  await expect(async () => {
+    for (let second = 0; second < 5; second++) {
+      for (const url of ["/", livekit]) {
+        expect((await request.get(url)).status()).toBe(200);
+      }
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+    }
+  }).toPass({ timeout: 60_000 });
+});
+
+test("@production the logs keep no password, token or room code", async ({
+  browser,
+}) => {
+  // The room of this test is enough when it runs alone.
+  const code = await createRoom();
+  codes.push(code);
+  await join(browser, code, "Ana");
+
+  const logs = ["app", "livekit", "proxy"]
+    .map((service) => docker("logs", containerOf(service)))
+    .join("\n");
+
+  expect(logs).not.toBe("");
+  for (const secret of [
+    PASSWORD,
+    process.env.LIVEKIT_API_SECRET ?? "",
+    ...codes,
+    // How every token starts.
+    "eyJhbGci",
+  ]) {
+    expect(secret).not.toBe("");
+    expect(logs.includes(secret), `found ${secret.slice(0, 4)}…`).toBe(false);
+  }
+});

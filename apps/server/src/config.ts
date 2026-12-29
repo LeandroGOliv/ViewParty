@@ -2,6 +2,15 @@ const DEFAULT_PORT = 3000;
 const DEFAULT_MAX_PARTICIPANTS = 6;
 const DEFAULT_ROOM_EXPIRY_SECONDS = 30 * 60;
 
+// Public, because they are in .env.example and infra/livekit.dev.yaml.
+const DEVELOPMENT_ONLY = [
+  "development-only-password",
+  "devkey",
+  "development-only-secret-never-use-in-production",
+];
+// LiveKit asks for the same.
+const MIN_SECRET_LENGTH = 32;
+
 type Env = Record<string, string | undefined>;
 
 export type LiveKitConfig = {
@@ -31,16 +40,31 @@ export function readPort(env: Env): number {
 // production must not fall back to them.
 export function readLiveKitConfig(env: Env): LiveKitConfig {
   const url = readRequired(env, "LIVEKIT_URL");
+  const apiSecret = readSecret(env, "LIVEKIT_API_SECRET");
+  if (isProduction(env) && apiSecret.length < MIN_SECRET_LENGTH) {
+    throw new Error(
+      `LIVEKIT_API_SECRET must have at least ${MIN_SECRET_LENGTH} characters`,
+    );
+  }
   return {
     url,
     apiUrl: env.LIVEKIT_API_URL || url,
-    apiKey: readRequired(env, "LIVEKIT_API_KEY"),
-    apiSecret: readRequired(env, "LIVEKIT_API_SECRET"),
+    apiKey: readSecret(env, "LIVEKIT_API_KEY"),
+    apiSecret,
   };
 }
 
 export function readGroupPassword(env: Env): string {
-  return readRequired(env, "GROUP_PASSWORD");
+  return readSecret(env, "GROUP_PASSWORD");
+}
+
+/** Whether visitors arrive through a proxy, which then tells their address. */
+export function readBehindProxy(env: Env): boolean {
+  const value = env.BEHIND_PROXY || "false";
+  if (value !== "true" && value !== "false") {
+    throw new Error(`BEHIND_PROXY must be true or false, got "${value}"`);
+  }
+  return value === "true";
 }
 
 export function readRoomLimits(env: Env): RoomLimits {
@@ -64,6 +88,18 @@ function readPositive(env: Env, name: string, fallback: number): number {
   const value = Number(env[name]);
   if (!Number.isInteger(value) || value < 1) {
     throw new Error(`${name} must be a positive integer, got "${env[name]}"`);
+  }
+  return value;
+}
+
+function isProduction(env: Env): boolean {
+  return env.NODE_ENV === "production";
+}
+
+function readSecret(env: Env, name: string): string {
+  const value = readRequired(env, name);
+  if (isProduction(env) && DEVELOPMENT_ONLY.includes(value)) {
+    throw new Error(`${name} has the public value used in development`);
   }
   return value;
 }

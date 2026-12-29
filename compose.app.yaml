@@ -1,0 +1,25 @@
+# The app in production. Separate from compose.livekit.yaml, so that a new version of the app
+# does not close the rooms, which live in LiveKit. The variables are in docs/production.md.
+services:
+  app:
+    build: .
+    init: true
+    restart: unless-stopped
+    environment:
+      GROUP_PASSWORD: ${GROUP_PASSWORD:?}
+      LIVEKIT_URL: ${LIVEKIT_URL:?}
+      LIVEKIT_API_URL: ${LIVEKIT_API_URL:-}
+      LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:?}
+      LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:?}
+      ROOM_MAX_PARTICIPANTS: ${ROOM_MAX_PARTICIPANTS:-6}
+      ROOM_EXPIRY_SECONDS: ${ROOM_EXPIRY_SECONDS:-1800}
+      # The port is not published: visitors only arrive through the proxy.
+      BEHIND_PROXY: "true"
+    expose:
+      - "3000"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    logging:
+      driver: json-file
+      options: { max-size: 10m, max-file: "3" }

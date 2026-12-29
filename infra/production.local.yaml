@@ -1,0 +1,46 @@
+# What Coolify does on the server, to try the production setup on this computer. See
+# scripts/production.mjs.
+services:
+  proxy:
+    image: traefik:v3.8.3
+    restart: unless-stopped
+    command:
+      - --providers.docker=true
+      - --providers.docker.exposedbydefault=false
+      # Never the containers of other projects.
+      - --providers.docker.constraints=Label(`com.docker.compose.project`,`viewparty-production`)
+      - --providers.file.filename=/etc/traefik/certificates.yaml
+      - --entrypoints.http.address=:80
+      - --entrypoints.http.http.redirections.entrypoint.to=https
+      - --entrypoints.https.address=:443
+      - --ping=true
+    ports:
+      - "127.0.0.1:80:80"
+      - "127.0.0.1:443:443"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - ./.production:/certificates:ro
+      - ./infra/production.certificates.yaml:/etc/traefik/certificates.yaml:ro
+    healthcheck:
+      test: ["CMD", "traefik", "healthcheck", "--ping"]
+      interval: 2s
+      retries: 15
+
+  app:
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.app.rule=Host(`viewparty.localhost`)
+      - traefik.http.routers.app.entrypoints=https
+      - traefik.http.routers.app.tls=true
+      - traefik.http.services.app.loadbalancer.server.port=3000
+
+  livekit:
+    labels:
+      - traefik.http.routers.livekit.rule=Host(`livekit.viewparty.localhost`)
+      - traefik.http.routers.livekit.entrypoints=https
+      - traefik.http.routers.livekit.tls=true
+      - traefik.http.routers.livekit.service=livekit
+      - traefik.http.services.livekit.loadbalancer.server.port=7880
+    # The tests create rooms with their own limits.
+    ports:
+      - "127.0.0.1:7880:7880/tcp"

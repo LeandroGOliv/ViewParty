@@ -1,5 +1,8 @@
+import { readFileSync } from "node:fs";
+import { parseEnv } from "node:util";
 import { expect, it } from "vitest";
 import {
+  readBehindProxy,
   readGroupPassword,
   readLiveKitConfig,
   readPort,
@@ -84,3 +87,47 @@ it.each(["ROOM_MAX_PARTICIPANTS", "ROOM_EXPIRY_SECONDS"])(
     }
   },
 );
+
+const production = {
+  NODE_ENV: "production",
+  LIVEKIT_URL: "wss://livekit.example.com",
+  LIVEKIT_API_KEY: "a-key",
+  LIVEKIT_API_SECRET: "s".repeat(32),
+};
+
+it("accepts keys of its own in production", () => {
+  expect(readLiveKitConfig(production)).toMatchObject({ apiKey: "a-key" });
+});
+
+it("refuses in production everything that .env.example makes public", () => {
+  const example = parseEnv(
+    readFileSync(new URL("../../../.env.example", import.meta.url), "utf8"),
+  );
+  for (const name of ["LIVEKIT_API_KEY", "LIVEKIT_API_SECRET"]) {
+    expect(() =>
+      readLiveKitConfig({ ...production, [name]: example[name] }),
+    ).toThrow(name);
+  }
+  expect(() =>
+    readGroupPassword({
+      NODE_ENV: "production",
+      GROUP_PASSWORD: example.GROUP_PASSWORD,
+    }),
+  ).toThrow("GROUP_PASSWORD");
+  expect(readLiveKitConfig(example)).toMatchObject({ apiKey: "devkey" });
+});
+
+it("refuses a short secret in production", () => {
+  expect(() =>
+    readLiveKitConfig({ ...production, LIVEKIT_API_SECRET: "s".repeat(31) }),
+  ).toThrow("LIVEKIT_API_SECRET");
+});
+
+it("trusts a proxy only when told to", () => {
+  expect(readBehindProxy({})).toBe(false);
+  expect(readBehindProxy({ BEHIND_PROXY: "false" })).toBe(false);
+  expect(readBehindProxy({ BEHIND_PROXY: "true" })).toBe(true);
+  expect(() => readBehindProxy({ BEHIND_PROXY: "yes" })).toThrow(
+    "BEHIND_PROXY",
+  );
+});

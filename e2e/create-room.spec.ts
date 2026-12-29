@@ -5,7 +5,7 @@ const PASSWORD = process.env.GROUP_PASSWORD ?? "";
 
 test("a new room opens directly, and the next one asks for nothing", {
   tag: "@video",
-}, async ({ context, page }) => {
+}, async ({ baseURL, context, page }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.goto("/");
 
@@ -19,7 +19,7 @@ test("a new room opens directly, and the next one asks for nothing", {
   await page.getByRole("button", { name: "Copiar link" }).click();
   await expect(page.getByText("Link copiado.")).toBeVisible();
   const link = await page.evaluate(() => navigator.clipboard.readText());
-  expect(link).toMatch(/^http:\/\/localhost:5174\/s\/[\w-]{22}$/);
+  expect(link.replace(baseURL ?? "", "")).toMatch(/^\/s\/[\w-]{22}$/);
 
   await page.goto("/");
   await expect(page.getByLabel("Seu apelido")).toHaveValue("Ana");

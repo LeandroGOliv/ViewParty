@@ -1,17 +1,18 @@
 import { X509Certificate } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { isIP } from "node:net";
 import { join } from "node:path";
 import { generate } from "selfsigned";
 
 const DAYS = 90;
 
 /**
- * An HTTPS certificate for one address of the local network. It is made again only
- * when the address changes or it expires, because phones have to trust it by hand.
+ * An HTTPS certificate for addresses of the local network or names. It is made again only
+ * when they change or it expires, because phones have to trust it by hand.
  */
-export async function prepareCertificate(folder, address) {
+export async function prepareCertificate(folder, hosts) {
   const saved = read(folder);
-  if (saved && isValid(saved.cert, address)) return saved;
+  if (saved && isValid(saved.cert, hosts)) return saved;
 
   const period = {
     keyType: "ec",
@@ -29,7 +30,7 @@ export async function prepareCertificate(folder, address) {
       ],
     },
   );
-  const site = await generate([{ name: "commonName", value: address }], {
+  const site = await generate([{ name: "commonName", value: hosts[0] }], {
     ...period,
     // Its key is not saved, so nobody can use the trust of the phone for other sites.
     ca: { key: authority.private, cert: authority.cert },
@@ -37,7 +38,12 @@ export async function prepareCertificate(folder, address) {
       { name: "basicConstraints", cA: false, critical: true },
       { name: "keyUsage", digitalSignature: true, critical: true },
       { name: "extKeyUsage", serverAuth: true },
-      { name: "subjectAltName", altNames: [{ type: 7, ip: address }] },
+      {
+        name: "subjectAltName",
+        altNames: hosts.map((host) =>
+          isIP(host) ? { type: 7, ip: host } : { type: 2, value: host },
+        ),
+      },
     ],
   });
 
@@ -61,7 +67,9 @@ function read(folder) {
   }
 }
 
-function isValid(cert, address) {
+function isValid(cert, hosts) {
   const site = new X509Certificate(cert);
-  return Boolean(site.checkIP(address)) && site.validToDate > new Date();
+  const covers = (host) =>
+    isIP(host) ? site.checkIP(host) : site.checkHost(host);
+  return hosts.every(covers) && site.validToDate > new Date();
 }
