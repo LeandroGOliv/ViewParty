@@ -110,6 +110,17 @@ test("a phone is comfortable in both directions", async ({ browser }) => {
   const controls = screenOf(phone, "Bia").locator("figcaption");
   await expect(controls).toHaveCSS("opacity", "0");
   const quality = await boxOf(phone.getByLabel(/^Qualidade recebida/));
+  // A busy phone, which takes long between the finger and the click.
+  await phone.evaluate(() =>
+    document.addEventListener(
+      "pointerdown",
+      () => {
+        const end = performance.now() + 800;
+        while (performance.now() < end);
+      },
+      { once: true },
+    ),
+  );
   await phone.touchscreen.tap(
     quality.x + quality.width / 2,
     quality.y + quality.height / 2,
