@@ -250,14 +250,14 @@ volte depois. As duas trocas encerram as salas.
 
 ## Remover alguém ou encerrar uma sala
 
-O LiveKit tem uma ferramenta para isso, a `lk`. Na VPS, por SSH, cole uma vez no fim do
-`~/.bashrc` e abra outra sessão. Ela lê as chaves do próprio LiveKit, então nenhum segredo é
+O LiveKit tem uma ferramenta para isso, a `lk`. Na VPS, por SSH, vire root com `sudo -i`, porque só
+ele usa o Docker, cole uma vez no fim do `~/.bashrc` e abra outra sessão. Ela lê as chaves do próprio LiveKit, então nenhum segredo é
 digitado:
 
 ```sh
 lk() {
   local id keys
-  id=$(docker ps -q --filter ancestor=livekit/livekit-server:v1.14.1 | head -1)
+  id=$(docker ps --format '{{.ID}} {{.Image}}' | awk '$2 ~ /^livekit\/livekit-server/ {print $1; exit}')
   keys=$(docker exec "$id" printenv LIVEKIT_KEYS)
   LIVEKIT_API_KEY="${keys%%: *}" LIVEKIT_API_SECRET="${keys##*: }" \
     docker run --rm --network "container:$id" -e LIVEKIT_API_KEY -e LIVEKIT_API_SECRET \
