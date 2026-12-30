@@ -238,13 +238,16 @@ test("@production the menu of the server shows who is in a room, and removes the
   await share(zoe);
   await expectToPlay(screenOf(zoe, "Zoé"));
 
+  test.setTimeout(120_000);
   const menu = (...answers: string[]) =>
     spawnSync("bash", ["../scripts/rooms.sh"], {
       input: `${answers.join("\n")}\n`,
       encoding: "utf8",
     }).stdout;
-  const room = menu("s").match(/(\d+)\) 1 pessoa, .*: Zoé/)?.[1] ?? "";
-  expect(room).not.toBe("");
+  const find = () => menu("s").match(/(\d+)\) 1 pessoa, .*: Zoé/)?.[1] ?? "";
+  // LiveKit takes some seconds to count who has just arrived.
+  await expect.poll(find, { timeout: 30_000 }).not.toBe("");
+  const room = find();
   expect(menu(room, "s")).toContain("1) Zoé (tela)");
 
   // Only watching ends what was on air, until the person may stream again.

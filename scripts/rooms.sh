@@ -39,11 +39,17 @@ trap 'exit 1' TERM
 
 # The server may not have a program that reads JSON. The tool always writes one field per line,
 # and the spaces before it tell whose field it is. A nickname cannot break the line.
+#
+# One line per room, the newest first: name, when it was created and how many people it has.
 list_rooms() {
   ask_livekit room list --json | awk '
     function value() { sub(/^ *"[^"]*": *"?/, ""); sub(/"?,?$/, ""); return $0 }
     /^      "name":/ { name = value() }
-    /^      "creationTime":/ { print name "\t" value() }'
+    /^    \{/ { name = ""; people = 0 }
+    /^      "creationTime":/ { created = value() }
+    /^      "numParticipants":/ { people = value() }
+    /^    \}/ { print name "\t" created "\t" people }' |
+    sort -t "$(printf '\t')" -k2,2nr -k1,1
 }
 
 # One line per person: identity, nickname, what is on air and its tracks.
@@ -71,7 +77,7 @@ list_people() {
     /^        \}/ { end_track() }
     /^    \}/ {
       print identity "\t" (name ? name : "sem apelido") "\t" (shows ? shows : "-") "\t" tracks
-    }'
+    }' | sort -t "$(printf '\t')" -k2,2 -k1,1
 }
 
 ask() {
@@ -169,8 +175,13 @@ while true; do
   [ ${#rooms[@]} -eq 0 ] && echo "  Nenhuma sala aberta."
   number=0
   for line in "${rooms[@]}"; do
-    IFS=$'\t' read -r room created <<<"$line"
+    IFS=$'\t' read -r room created count <<<"$line"
     number=$((number + 1))
+    # This count is some seconds late. Choosing the room shows who is there now.
+    if [ "$count" -eq 0 ]; then
+      printf '  %s) vazia, aberta há %s\n' "$number" "$(age "$created")"
+      continue
+    fi
     people=$(list_people "$room")
     count=$(printf '%s' "$people" | grep -c '')
     names=$(printf '%s' "$people" | cut -f2 | paste -sd, - | sed 's/,/, /g')

@@ -18,7 +18,16 @@ after(() => rmSync(folder, { recursive: true, force: true }));
 
 const json = (value) => JSON.stringify(value, null, 2);
 const ROOMS = json({
-  rooms: [{ sid: "RM_1", name: "hash-of-room", creationTime: "1000" }],
+  // LiveKit does not give them in any order.
+  rooms: [
+    { sid: "RM_2", name: "older-room", creationTime: "900" },
+    {
+      sid: "RM_1",
+      name: "hash-of-room",
+      creationTime: "1000",
+      numParticipants: 2,
+    },
+  ],
 });
 const PEOPLE = json({
   participants: [
@@ -79,11 +88,9 @@ esac
     failed = true;
     output = error.stdout + error.stderr;
   }
-  const changes = readFileSync(log, "utf8")
-    .trim()
-    .split("\n")
-    .filter((line) => line && !line.includes("list"));
-  return { output, changes, failed };
+  const asked = readFileSync(log, "utf8").trim().split("\n").filter(Boolean);
+  const changes = asked.filter((line) => !line.includes("list"));
+  return { output, asked, changes, failed };
 }
 
 test("shows the rooms, who is in them and what they show", () => {
@@ -93,6 +100,16 @@ test("shows the rooms, who is in them and what they show", () => {
   assert.match(output, /Ana "x".* \(tela\)/);
   assert.match(output, /2\) Bia/);
   assert.deepEqual(changes, []);
+});
+
+test("lists the newest room first, and asks only about those with people", () => {
+  const { output, asked } = run(["s"]);
+
+  assert.match(output, /1\) 2 pessoas.*\n +2\) vazia/);
+  assert.deepEqual(asked, [
+    "room list --json",
+    "room participants list --json hash-of-room",
+  ]);
 });
 
 test("a nickname cannot send commands to the terminal", () => {
