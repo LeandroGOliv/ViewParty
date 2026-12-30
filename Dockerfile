@@ -1,5 +1,5 @@
 # The whole app in one image: the server also delivers the web app.
-FROM node:24.22.1-alpine AS build
+FROM node:24.24.0-alpine AS build
 WORKDIR /src
 RUN corepack enable
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
@@ -11,8 +11,11 @@ COPY tsconfig.base.json ./
 COPY apps apps
 RUN pnpm build && pnpm --filter @viewparty/server deploy --prod --legacy /out
 
-FROM node:24.22.1-alpine
+FROM node:24.24.0-alpine
 ENV NODE_ENV=production PORT=3000 WEB_FOLDER=/app/web
+# The app does not need the package managers of this image, and they bring flaws of their own.
+RUN rm -rf /usr/local/lib/node_modules /opt/yarn-* \
+  && cd /usr/local/bin && rm -f npm npx corepack yarn yarnpkg
 WORKDIR /app
 COPY --from=build /out/package.json ./
 COPY --from=build /out/node_modules node_modules

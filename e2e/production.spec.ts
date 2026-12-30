@@ -164,6 +164,18 @@ test("@production nobody runs as root, except the proxy, which Coolify brings", 
   }
 });
 
+test("@production the image of the app has no package manager", () => {
+  // The app does not need them, and their flaws would come along.
+  const found = docker(
+    "exec",
+    containerOf("app"),
+    "sh",
+    "-c",
+    "for name in npm npx corepack yarn yarnpkg pnpm; do command -v $name; done; true",
+  );
+  expect(found.trim()).toBe("");
+});
+
 test("@production a forged address does not escape the limit of wrong passwords", async ({
   request,
 }) => {
