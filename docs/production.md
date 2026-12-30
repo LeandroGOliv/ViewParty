@@ -83,7 +83,9 @@ Em **Domains > o domínio > DNS Records**, crie três registros do tipo `A` com 
 ### 2. LiveKit, no Coolify
 
 1. Crie um projeto `ViewParty` e, nele, um recurso do repositório, conectado por um **GitHub
-   App**, na branch `main`.
+   App**, na branch `main`. Nas permissões desse GitHub App, deixe **Deployments** em **No
+   access** e clique em **Refetch** no Coolify. Com ela em escrita, o Coolify publica no GitHub, à
+   vista de todos, o endereço do site e o do painel. O deploy automático não precisa dela.
 2. Em **General**, escolha **Compose** em *Build strategy* e troque *Docker compose location*
    para `/compose.livekit.yaml`. O valor que já vem lá, `/compose.yaml`, é o de desenvolvimento.
    Salve e clique em **Reload Compose**.
@@ -148,6 +150,9 @@ sudo sysctl --system
 ```
 
 Depois, publique o LiveKit de novo: ele só lê esse espaço ao iniciar.
+
+O painel do Coolify controla a VPS inteira. Nele, ligue o 2FA da sua conta, use uma senha que não
+exista em outro lugar, desligue o cadastro de novos usuários e mantenha a versão atualizada.
 
 ### 6. Conferir
 
@@ -245,14 +250,14 @@ volte depois. As duas trocas encerram as salas.
 
 ## Remover alguém ou encerrar uma sala
 
-O LiveKit tem uma ferramenta para isso, a `lk`. Na VPS, por SSH, cole uma vez no fim do
-`~/.bashrc` e abra outra sessão. Ela lê as chaves do próprio LiveKit, então nenhum segredo é
+O LiveKit tem uma ferramenta para isso, a `lk`. Na VPS, por SSH, vire root com `sudo -i`, porque só
+ele usa o Docker, cole uma vez no fim do `~/.bashrc` e abra outra sessão. Ela lê as chaves do próprio LiveKit, então nenhum segredo é
 digitado:
 
 ```sh
 lk() {
   local id keys
-  id=$(docker ps -q --filter ancestor=livekit/livekit-server:v1.14.1 | head -1)
+  id=$(docker ps --format '{{.ID}} {{.Image}}' | awk '$2 ~ /^livekit\/livekit-server/ {print $1; exit}')
   keys=$(docker exec "$id" printenv LIVEKIT_KEYS)
   LIVEKIT_API_KEY="${keys%%: *}" LIVEKIT_API_SECRET="${keys##*: }" \
     docker run --rm --network "container:$id" -e LIVEKIT_API_KEY -e LIVEKIT_API_SECRET \
