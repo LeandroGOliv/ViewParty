@@ -83,7 +83,9 @@ Em **Domains > o domínio > DNS Records**, crie três registros do tipo `A` com 
 ### 2. LiveKit, no Coolify
 
 1. Crie um projeto `ViewParty` e, nele, um recurso do repositório, conectado por um **GitHub
-   App**, na branch `main`.
+   App**, na branch `main`. Nas permissões desse GitHub App, deixe **Deployments** em **No
+   access** e clique em **Refetch** no Coolify. Com ela em escrita, o Coolify publica no GitHub, à
+   vista de todos, o endereço do site e o do painel. O deploy automático não precisa dela.
 2. Em **General**, escolha **Compose** em *Build strategy* e troque *Docker compose location*
    para `/compose.livekit.yaml`. O valor que já vem lá, `/compose.yaml`, é o de desenvolvimento.
    Salve e clique em **Reload Compose**.
@@ -148,6 +150,9 @@ sudo sysctl --system
 ```
 
 Depois, publique o LiveKit de novo: ele só lê esse espaço ao iniciar.
+
+O painel do Coolify controla a VPS inteira. Nele, ligue o 2FA da sua conta, use uma senha que não
+exista em outro lugar, desligue o cadastro de novos usuários e mantenha a versão atualizada.
 
 ### 6. Conferir
 

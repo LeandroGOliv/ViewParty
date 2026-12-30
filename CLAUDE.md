@@ -33,7 +33,8 @@ Run from the root:
   not depend on Node's global types. `apps/web/tsconfig.browser.json` enforces this.
 - `apps/server/src/livekit.ts`: the only code that administers LiveKit and
   issues tokens.
-- `apps/server/src/site.ts`: delivers the built web app in production.
+- `apps/server/src/site.ts`: delivers the built web app in production, and lists what the page may
+  load and connect to.
 - `compose.app.yaml` and `compose.livekit.yaml`: production, deployed separately so that a
   new app does not close the rooms. `infra/production.local.yaml` is only for trying it.
 - LiveKit knows a room by a hash of its code. Never send the code to it, or to a log.
