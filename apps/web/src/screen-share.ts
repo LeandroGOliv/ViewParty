@@ -5,6 +5,7 @@ import {
   VideoPreset,
   videoCodecs,
 } from "livekit-client";
+import { capture } from "./capture.ts";
 import { QUALITIES, type Quality, SMALLER_VERSIONS } from "./quality.ts";
 import { recall } from "./storage.ts";
 
@@ -37,16 +38,17 @@ export async function startScreenShare(
 ): Promise<ShareResult> {
   const { width, height, frameRate, maxBitrate } = QUALITIES[quality];
   try {
-    await room.localParticipant.setScreenShareEnabled(
-      true,
-      {
-        resolution: { width, height, frameRate },
-        // Games and films: prefer more frames to sharper ones.
-        contentHint: "motion",
-        surfaceSwitching: "include",
-        audio: SOUND,
-        systemAudio: "include",
-      },
+    await capture(
+      room,
+      () =>
+        room.localParticipant.createScreenTracks({
+          resolution: { width, height, frameRate },
+          // Games and films: prefer more frames to sharper ones.
+          contentHint: "motion",
+          surfaceSwitching: "include",
+          audio: SOUND,
+          systemAudio: "include",
+        }),
       {
         videoCodec: findCodec(),
         screenShareEncoding: {
