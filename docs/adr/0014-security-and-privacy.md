@@ -26,7 +26,7 @@ Without accounts (ADR 5), a network address is all that tells visitors apart.
 
 ## Accepted risks
 
-- The address of the site is discreet, not secret: the certificates are in public lists.
+- The address of the site is discreet, not secret. The protection does not depend on it.
 - The group password stays in the browser of who used it. It only creates rooms, and it is easy
   to change.
 - Friends in the same house share the limit of wrong passwords.
