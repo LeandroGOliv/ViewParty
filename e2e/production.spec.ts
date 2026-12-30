@@ -7,6 +7,7 @@ import {
   expectToPlay,
   join,
   newPerson,
+  people,
   screenOf,
   share,
   test,
@@ -225,6 +226,39 @@ test("@production a forged address does not escape the limit of wrong passwords"
 
   expect(answers.at(-1)).toBe(429);
   expect(answers[0]).toBe(401);
+});
+
+test("@production the menu of the server shows who is in a room, and removes them", async ({
+  browser,
+}) => {
+  test.skip(process.platform === "win32", "It is made for the server.");
+  const code = await createRoom();
+  codes.push(code);
+  const zoe = await join(browser, code, "Zoé");
+  await share(zoe);
+  await expectToPlay(screenOf(zoe, "Zoé"));
+
+  test.setTimeout(120_000);
+  const menu = (...answers: string[]) =>
+    spawnSync("bash", ["../scripts/rooms.sh"], {
+      input: `${answers.join("\n")}\n`,
+      encoding: "utf8",
+    }).stdout;
+  const find = () => menu("s").match(/(\d+)\) 1 pessoa, .*: Zoé/)?.[1] ?? "";
+  // LiveKit takes some seconds to count who has just arrived.
+  await expect.poll(find, { timeout: 30_000 }).not.toBe("");
+  const room = find();
+  expect(menu(room, "s")).toContain("1) Zoé (tela)");
+
+  // Only watching ends what was on air, until the person may stream again.
+  menu(room, "1", "3", "s", "s");
+  await expect(screenOf(zoe, "Zoé")).toBeHidden();
+  menu(room, "1", "4", "s", "s");
+  await share(zoe);
+  await expectToPlay(screenOf(zoe, "Zoé"));
+
+  menu(room, "1", "1", "s", "s");
+  await expect(people(zoe)).toHaveCount(0);
 });
 
 test("@production the services come back by themselves after a failure", async ({
