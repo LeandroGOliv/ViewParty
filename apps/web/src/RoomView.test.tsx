@@ -23,7 +23,6 @@ import { changeQuality } from "./quality.ts";
 import { RoomView } from "./RoomView.tsx";
 import tileStyles from "./StreamTile.module.css";
 import {
-  canCaptureSound,
   canShareScreen,
   startScreenShare,
   stopScreenShare,
@@ -47,7 +46,6 @@ vi.mock("./quality.ts", async (importOriginal) => ({
 }));
 vi.mock("./screen-share.ts", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./screen-share.ts")>()),
-  canCaptureSound: vi.fn(),
   canShareScreen: vi.fn(),
   startScreenShare: vi.fn(),
   stopScreenShare: vi.fn(),
@@ -65,7 +63,6 @@ beforeEach(() => {
   vi.mocked(startCamera).mockResolvedValue("started");
   vi.mocked(stopCamera).mockReset();
   vi.mocked(switchCamera).mockResolvedValue("started");
-  vi.mocked(canCaptureSound).mockReturnValue(true);
   vi.mocked(canShareScreen).mockReturnValue(true);
   vi.mocked(startScreenShare).mockReset();
   vi.mocked(startScreenShare).mockResolvedValue("started");
@@ -338,27 +335,26 @@ it("only watches where the browser cannot capture a screen", () => {
   expect(screenOf("Bia")).not.toBeNull();
 });
 
-it("explains the echo before sharing, and can be canceled", () => {
+it("says which browsers cannot send the sound of a screen", () => {
   setup();
   fireEvent.click(shareButton() as HTMLElement);
 
   const panel = screen.getByRole("dialog", { name: "Mostrar tela" });
-  expect(panel.textContent).toMatch(/som do computador inteiro.*vozes/);
-  expect(panel.textContent).toMatch(/escolha uma aba/);
-
-  fireEvent.click(within(panel).getByRole("button", { name: "Cancelar" }));
-  expect(screen.queryByRole("dialog")).toBeNull();
-  expect(startScreenShare).not.toHaveBeenCalled();
+  expect(
+    within(panel).getByText(
+      "Firefox e Safari não compartilham o áudio da tela.",
+    ),
+  ).toBeDefined();
+  expect(panel.textContent).not.toMatch(/Prefira uma aba|sem som/);
 });
 
-it("says when the browser cannot capture sound", () => {
-  vi.mocked(canCaptureSound).mockReturnValue(false);
+it("can be canceled before the browser asks what to show", () => {
   setup();
   fireEvent.click(shareButton() as HTMLElement);
 
-  expect(screen.getByRole("dialog").textContent).toMatch(
-    /Este navegador mostra a tela sem som/,
-  );
+  fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(startScreenShare).not.toHaveBeenCalled();
 });
 
 function shareWithSound(

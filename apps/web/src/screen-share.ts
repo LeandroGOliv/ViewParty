@@ -31,11 +31,6 @@ export function canShareScreen(): boolean {
   return Boolean(navigator.mediaDevices?.getDisplayMedia);
 }
 
-/** Only Chrome, Edge and similar ones do. There is no way to ask the browser. */
-export function canCaptureSound(): boolean {
-  return /\bChrom(e|ium)\//.test(navigator.userAgent);
-}
-
 export async function startScreenShare(
   room: Room,
   quality: Quality,

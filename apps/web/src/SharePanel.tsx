@@ -2,7 +2,6 @@ import { useEffect, useId, useRef } from "react";
 import { QualitySelect } from "./QualitySelect.tsx";
 import { QUALITIES, type Quality } from "./quality.ts";
 import styles from "./SharePanel.module.css";
-import { canCaptureSound } from "./screen-share.ts";
 import { Button } from "./ui/Button.tsx";
 
 type Props = {
@@ -37,19 +36,7 @@ export function SharePanel({
       onClose={onClose}
     >
       <h2 id={titleId}>Mostrar tela</h2>
-      {canCaptureSound() ? (
-        <p>
-          <b>Vai mostrar algo com som?</b> Prefira uma aba: na próxima janela,
-          escolha uma aba e ligue o compartilhamento de áudio. O som do
-          computador inteiro leva junto as vozes da sua chamada, e os amigos
-          acabam se ouvindo de volta.
-        </p>
-      ) : (
-        <p>
-          Este navegador mostra a tela sem som. Para levar o som, use o Chrome
-          ou o Edge no computador.
-        </p>
-      )}
+      <p>Firefox e Safari não compartilham o áudio da tela.</p>
       <div className={styles.quality}>
         <QualitySelect value={quality} onChange={onQuality} />
         <p className={styles.hint}>
