@@ -216,7 +216,7 @@ aqui, cole de novo no Coolify. Com o campo vazio, qualquer merge publica o app.
 - **App:** sozinho, a cada merge na `main` que muda o app. Merges só de documentação ou testes não
   publicam nada. Acompanhe em **Deployment Logs**. Para publicar à mão, por exemplo depois de
   mudar uma variável, clique em **Redeploy**.
-- **LiveKit:** antes, confira se há salas em uso com `lk room list` (abaixo). Publicar encerra
+- **LiveKit:** antes, confira se há salas em uso com `sudo salas` (abaixo). Publicar encerra
   todas.
 
 ## Voltar à versão anterior
@@ -250,29 +250,27 @@ volte depois. As duas trocas encerram as salas.
 
 ## Remover alguém ou encerrar uma sala
 
-O LiveKit tem uma ferramenta para isso, a `lk`. Na VPS, por SSH, vire root com `sudo -i`, porque só
-ele usa o Docker, cole uma vez no fim do `~/.bashrc` e abra outra sessão. Ela lê as chaves do próprio LiveKit, então nenhum segredo é
-digitado:
+Há um menu para isso, que roda no terminal da VPS. Para instalar, ou para atualizar depois, entre
+por SSH e rode:
 
 ```sh
-lk() {
-  local id keys
-  id=$(docker ps --format '{{.ID}} {{.Image}}' | awk '$2 ~ /^livekit\/livekit-server/ {print $1; exit}')
-  keys=$(docker exec "$id" printenv LIVEKIT_KEYS)
-  LIVEKIT_API_KEY="${keys%%: *}" LIVEKIT_API_SECRET="${keys##*: }" \
-    docker run --rm --network "container:$id" -e LIVEKIT_API_KEY -e LIVEKIT_API_SECRET \
-    -e LIVEKIT_URL=http://127.0.0.1:7880 livekit/livekit-cli:v3.0.2 --legacy-auth --yes "$@"
-}
+sudo curl -fsSL https://raw.githubusercontent.com/LeandroGOliv/ViewParty/main/scripts/rooms.sh -o /usr/local/bin/salas
+sudo chmod 755 /usr/local/bin/salas
 ```
+
+Depois, é só abrir:
 
 ```sh
-lk room list                                   # salas abertas e quantas pessoas há em cada uma
-lk room participants list --json NOME_DA_SALA  # quem está nela: "name" é o apelido
-lk room participants remove --room NOME_DA_SALA --identity IDENTIDADE
-lk room delete NOME_DA_SALA                    # encerra a sala para todos
+sudo salas
 ```
 
-O nome da sala é um código interno, diferente do que aparece no link.
+Ele mostra as salas, quem está em cada uma e o que cada pessoa transmite. Escolha pelo número para
+expulsar alguém, cortar a tela e a câmera, deixar a pessoa só assistindo ou encerrar a sala. Tudo
+que muda algo pede confirmação. As chaves são lidas do próprio LiveKit, então nenhum segredo é
+digitado.
+
+Para usar direto a ferramenta do LiveKit, a `lk`, escreva o comando dela na frente:
+`sudo salas room list`. O nome da sala é um código interno, diferente do que aparece no link.
 
 **Quem foi removido e ainda tem o link consegue entrar de novo.** Se a pessoa não deveria ter o
 acesso, encerre a sala, crie outra e mande o novo link só para quem deve entrar. Se ela também
