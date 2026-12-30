@@ -17,10 +17,8 @@ const CLOSE_OLD_ROOMS_MS = 10_000;
 // The built web app. Only in production.
 const webFolder = process.env.WEB_FOLDER;
 
-const rooms = createLiveKit(
-  readLiveKitConfig(process.env),
-  readRoomLimits(process.env),
-);
+const livekit = readLiveKitConfig(process.env);
+const rooms = createLiveKit(livekit, readRoomLimits(process.env));
 
 const api = createApp({
   groupPassword: readGroupPassword(process.env),
@@ -33,7 +31,7 @@ const api = createApp({
     ),
 });
 
-const app = webFolder ? addSite(api, webFolder) : api;
+const app = webFolder ? addSite(api, webFolder, livekit.url) : api;
 
 setInterval(() => {
   rooms.closeOldRooms().catch((error: unknown) => {

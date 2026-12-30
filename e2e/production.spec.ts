@@ -1,6 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { type APIRequestContext, expect } from "@playwright/test";
 import {
+  cameraOf,
   createRoom,
   enter,
   expectToPlay,
@@ -128,6 +129,39 @@ test("@production video arrives through TURN alone, over TLS on the port of the 
   });
   expect(ways.length).toBeGreaterThan(0);
   expect(new Set(ways)).toEqual(new Set(["tls"]));
+});
+
+test("@production the page needs nothing that its security policy blocks, and a foreign script does not run", async ({
+  browser,
+}) => {
+  const code = await createRoom();
+  codes.push(code);
+  const ana = await join(browser, code, "Ana");
+  await share(ana);
+
+  const bia = await newPerson(browser);
+  await bia.addInitScript(() => {
+    const blocked: string[] = [];
+    Object.assign(window, { blocked });
+    document.addEventListener("securitypolicyviolation", (event) => {
+      blocked.push(`${event.effectiveDirective} ${event.blockedURI}`);
+    });
+  });
+  const blocked = () =>
+    bia.evaluate((): string[] => Reflect.get(window, "blocked"));
+  await enter(bia, code, "Bia");
+  await expectToPlay(screenOf(bia, "Ana"));
+  await bia.getByRole("button", { name: "Ligar câmera" }).click();
+  await expectToPlay(cameraOf(ana, "Bia"));
+  expect(await blocked()).toEqual([]);
+
+  await bia.evaluate(() => {
+    const script = document.createElement("script");
+    script.textContent = "window.foreign = true";
+    document.body.append(script);
+  });
+  await expect.poll(blocked).toEqual(["script-src-elem inline"]);
+  expect(await bia.evaluate(() => "foreign" in window)).toBe(false);
 });
 
 test("@production a video goes on while the app is replaced", async ({
