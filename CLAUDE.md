@@ -47,6 +47,8 @@ Run from the root:
   stage and the thumbnails: a stream changes place without being mounted again.
 - `apps/web/src/use-floating.ts`: the picture-in-picture window of the browser.
 - `apps/web/src/screen-share.ts`: capture and publishing options of a screen.
+- `apps/web/src/capture.ts`: sends a camera or a screen to the room, and stops it if the person
+  left while the browser asked for permission.
 - `apps/web/src/camera.ts`: turns the webcam on and off, and chooses among many.
 - `apps/web/src/quality.ts`: the qualities of a screen, and how to change them on air.
 - `apps/web/src/storage.ts`: what the browser remembers. `seat.ts` is about the tab only.

@@ -4,6 +4,7 @@ import {
   Track,
   VideoPreset,
 } from "livekit-client";
+import { capture } from "./capture.ts";
 import { recall, remember } from "./storage.ts";
 
 // The camera matters less than the screen, so it spends much less.
@@ -50,15 +51,16 @@ async function start(
   choice: { deviceId?: { exact: string } } = {},
 ): Promise<CameraResult> {
   try {
-    await room.localParticipant.setCameraEnabled(
-      true,
-      { facingMode: "user", resolution: RESOLUTION, ...choice },
-      {
-        videoEncoding: ENCODING,
-        videoSimulcastLayers: SMALLER_VERSIONS,
-        simulcast: true,
-      },
-    );
+    const video = {
+      facingMode: "user",
+      resolution: RESOLUTION,
+      ...choice,
+    } as const;
+    await capture(room, () => room.localParticipant.createTracks({ video }), {
+      videoEncoding: ENCODING,
+      videoSimulcastLayers: SMALLER_VERSIONS,
+      simulcast: true,
+    });
     return "started";
   } catch (error) {
     return explain(error);

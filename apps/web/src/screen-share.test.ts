@@ -7,6 +7,8 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+const TRACK = { stop() {} };
+
 function setup(start: () => Promise<unknown>, permission?: string) {
   vi.spyOn(console, "error").mockImplementation(() => {});
   vi.stubGlobal("navigator", {
@@ -17,9 +19,17 @@ function setup(start: () => Promise<unknown>, permission?: string) {
       },
     },
   });
-  const setScreenShareEnabled = vi.fn(start);
-  const room = { localParticipant: { setScreenShareEnabled } };
-  return { room: room as unknown as Room, setScreenShareEnabled };
+  const createScreenTracks = vi.fn(async (_options: unknown) => {
+    await start();
+    return [TRACK];
+  });
+  const publishTrack = vi.fn(async (..._options: unknown[]) => {});
+  const room = {
+    localParticipant: { createScreenTracks, publishTrack },
+    on() {},
+    off() {},
+  };
+  return { room: room as unknown as Room, createScreenTracks, publishTrack };
 }
 
 it.each([
@@ -29,15 +39,17 @@ it.each([
 ] as const)(
   "captures movement at %s",
   async (quality, resolution, maxBitrate) => {
-    const { room, setScreenShareEnabled } = setup(async () => {});
+    const { room, createScreenTracks, publishTrack } = setup(async () => {});
 
     expect(await startScreenShare(room, quality)).toBe("started");
-    expect(setScreenShareEnabled).toHaveBeenCalledExactlyOnceWith(
-      true,
+    expect(createScreenTracks).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
         contentHint: "motion",
         resolution,
       }),
+    );
+    expect(publishTrack).toHaveBeenCalledExactlyOnceWith(
+      TRACK,
       expect.objectContaining({
         // See docs/adr/0011-screen-codec.md.
         videoCodec: "h264",
@@ -61,12 +73,11 @@ it.each([
 );
 
 it("captures the sound as music, not as voice", async () => {
-  const { room, setScreenShareEnabled } = setup(async () => {});
+  const { room, createScreenTracks, publishTrack } = setup(async () => {});
 
   await startScreenShare(room, "1080p60");
 
-  expect(setScreenShareEnabled).toHaveBeenCalledExactlyOnceWith(
-    true,
+  expect(createScreenTracks).toHaveBeenCalledExactlyOnceWith(
     expect.objectContaining({
       audio: {
         autoGainControl: false,
@@ -78,6 +89,9 @@ it("captures the sound as music, not as voice", async () => {
       },
       systemAudio: "include",
     }),
+  );
+  expect(publishTrack).toHaveBeenCalledExactlyOnceWith(
+    TRACK,
     expect.objectContaining({
       audioPreset: { maxBitrate: 128_000 },
       dtx: false,
@@ -120,8 +134,8 @@ it("knows whether the browser can capture a screen", () => {
 });
 
 it("sends the codec that is being measured, if any", async () => {
-  const { room, setScreenShareEnabled } = setup(async () => {});
-  const codec = () => setScreenShareEnabled.mock.lastCall?.at(2);
+  const { room, publishTrack } = setup(async () => {});
+  const codec = () => publishTrack.mock.lastCall?.at(1);
   vi.stubGlobal("localStorage", { getItem: () => "vp9" });
   await startScreenShare(room, "1080p60");
   expect(codec()).toMatchObject({ videoCodec: "vp9" });

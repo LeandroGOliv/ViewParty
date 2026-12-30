@@ -29,25 +29,32 @@ function setup() {
     mediaStreamTrack: { getSettings: () => settings },
   };
   const participant = {
-    setCameraEnabled: vi.fn(async (..._options: unknown[]) => {}),
+    createTracks: vi.fn(async (_options: unknown) => [{ stop() {} }]),
+    publishTrack: vi.fn(async (..._options: unknown[]) => {}),
     getTrackPublication: vi.fn(() => ({ track })),
     unpublishTrack: vi.fn(async () => {}),
   };
-  const room = { localParticipant: participant } as unknown as Room;
+  const room = {
+    localParticipant: participant,
+    on() {},
+    off() {},
+  } as unknown as Room;
   return { room, settings, track, ...participant };
 }
 
 it("sends a modest image, with smaller versions", async () => {
-  const { room, setCameraEnabled } = setup();
+  const { room, createTracks, publishTrack } = setup();
 
   expect(await startCamera(room)).toBe("started");
-  expect(setCameraEnabled).toHaveBeenCalledExactlyOnceWith(
-    true,
-    {
+  expect(createTracks).toHaveBeenCalledExactlyOnceWith({
+    video: {
       // The one that shows the person, on a phone.
       facingMode: "user",
       resolution: { width: 1280, height: 720, frameRate: 30 },
     },
+  });
+  expect(publishTrack).toHaveBeenCalledExactlyOnceWith(
+    expect.anything(),
     expect.objectContaining({
       simulcast: true,
       videoEncoding: { maxBitrate: 1_200_000, maxFramerate: 30 },
@@ -61,25 +68,25 @@ it("sends a modest image, with smaller versions", async () => {
 
 it("uses the camera of the last time", async () => {
   remember("camera", "usb");
-  const { room, setCameraEnabled } = setup();
+  const { room, createTracks } = setup();
 
   expect(await startCamera(room)).toBe("started");
-  expect(setCameraEnabled).toHaveBeenCalledOnce();
-  expect(setCameraEnabled.mock.calls[0]?.[1]).toMatchObject({
-    deviceId: { exact: "usb" },
+  expect(createTracks).toHaveBeenCalledOnce();
+  expect(createTracks.mock.calls[0]?.[0]).toMatchObject({
+    video: { deviceId: { exact: "usb" } },
   });
 });
 
 it("uses any camera when the one of the last time is gone", async () => {
   remember("camera", "usb");
-  const { room, setCameraEnabled } = setup();
-  setCameraEnabled.mockRejectedValueOnce(
+  const { room, createTracks } = setup();
+  createTracks.mockRejectedValueOnce(
     new DOMException("", "OverconstrainedError"),
   );
 
   expect(await startCamera(room)).toBe("started");
-  expect(setCameraEnabled).toHaveBeenCalledTimes(2);
-  expect(setCameraEnabled.mock.calls[1]?.[1]).not.toHaveProperty("deviceId");
+  expect(createTracks).toHaveBeenCalledTimes(2);
+  expect(createTracks.mock.calls[1]?.[0]).not.toHaveProperty("video.deviceId");
 });
 
 it.each([
@@ -89,8 +96,8 @@ it.each([
   ["NotReadableError", "busy"],
   ["Error", "failed"],
 ])("understands %s", async (name, result) => {
-  const { room, setCameraEnabled, track } = setup();
-  setCameraEnabled.mockRejectedValue(new DOMException("", name));
+  const { room, createTracks, track } = setup();
+  createTracks.mockRejectedValue(new DOMException("", name));
   track.setDeviceId.mockRejectedValue(new DOMException("", name));
 
   expect(await startCamera(room)).toBe(result);
