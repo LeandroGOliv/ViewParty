@@ -151,13 +151,14 @@ export function createApp({
             if (!password) {
               return c.json({ error: "password_required" as const }, 401);
             }
-            const origin = getOrigin(c);
-            const waitMs = roomAttempts.attempt(origin);
+            // By room too: entering one must not forget the mistakes made in another.
+            const visitor = `${getOrigin(c)} ${code}`;
+            const waitMs = roomAttempts.attempt(visitor);
             if (waitMs > 0) return tooManyAttempts(c, waitMs);
             if (!(await isPassword(password, room.passwordHash))) {
               return c.json({ error: "wrong_password" as const }, 401);
             }
-            roomAttempts.reset(origin);
+            roomAttempts.reset(visitor);
           }
 
           const access = await rooms.createAccess(code, { identity, nickname });

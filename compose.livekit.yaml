@@ -12,6 +12,9 @@ services:
       NODE_IP: ${NODE_IP:?}
       LIVEKIT_CONFIG: |
         port: 7880
+        logging:
+          # The level below writes the address of everyone who joins.
+          level: warn
         rtc:
           tcp_port: 7881
           udp_port: 7882

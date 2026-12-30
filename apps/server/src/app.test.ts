@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { createApp, type Rooms } from "./app.ts";
+import { hashPassword } from "./room-password.ts";
 
 const PASSWORD = "senha-do-grupo";
 const SEAT = "a".repeat(22);
@@ -418,6 +419,26 @@ it("blocks who guesses the password of a room, without blocking the creation of 
 
   wait(15);
   expect((await join("Bia", SEAT, "abc", "sofá")).status).toBe(200);
+});
+
+it("does not forget the wrong passwords of a room after entering another", async () => {
+  const { join, getRoom } = setup();
+  const passwordHash = await hashPassword("pipoca");
+  const otherHash = await hashPassword("outra");
+  getRoom.mockImplementation(async (code) => ({
+    identities: [],
+    maxParticipants: 6,
+    passwordHash: code === "abc" ? passwordHash : otherHash,
+    closesAt: 60_000,
+  }));
+
+  for (let attempt = 0; attempt < 10; attempt++) {
+    expect((await join("Ana", SEAT, "abc", "errada")).status).toBe(401);
+    // Nor do they block other rooms.
+    expect((await join("Ana", SEAT, "other", "outra")).status).toBe(200);
+  }
+
+  expect((await join("Ana", SEAT, "abc", "pipoca")).status).toBe(429);
 });
 
 it("does not count who has not typed the password yet", async () => {

@@ -232,6 +232,10 @@ abertas continuam.
 No Coolify, em **Logs** de cada recurso. Eles não guardam senhas, tokens nem códigos de sala.
 Cada serviço mantém até 30 MB.
 
+O LiveKit só registra avisos e erros, porque o nível `info` grava o endereço IP de quem entra. Para
+investigar um problema de vídeo, troque `level: warn` por `level: info` em `compose.livekit.yaml`, e
+volte depois. As duas trocas encerram as salas.
+
 ## Trocar segredos
 
 - **Senha do grupo:** mude `GROUP_PASSWORD` no app e publique. Quem tinha a antiga salva no

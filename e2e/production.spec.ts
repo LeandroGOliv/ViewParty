@@ -247,3 +247,16 @@ test("@production the logs keep no password, token or room code", async ({
     expect(logs.includes(secret), `found ${secret.slice(0, 4)}…`).toBe(false);
   }
 });
+
+test("@production the logs of LiveKit keep no address of who joins", async ({
+  browser,
+}) => {
+  const code = await createRoom();
+  await share(await join(browser, code, "Ana"));
+  await expectToPlay(screenOf(await join(browser, code, "Bia"), "Ana"));
+
+  // How it writes the ways that the video found, with the address of each person.
+  expect(docker("logs", containerOf("livekit"))).not.toMatch(
+    /\b(?:host|srflx|prflx|relay) \[?[\da-f.:]+\]?:\d+/i,
+  );
+});
