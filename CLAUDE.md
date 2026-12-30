@@ -12,7 +12,8 @@ Run from the root:
 - `pnpm dev:phone`: the same, for phones of the local network. See [docs/phone.md](docs/phone.md)
 - `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm build`: all must pass before a PR
 - `pnpm livekit`: start LiveKit in Docker (`pnpm livekit:stop` to stop)
-- `pnpm test:integration`, `pnpm test:e2e`: need LiveKit running; CI requires them too
+- `pnpm test:integration`, `pnpm test:e2e`: need LiveKit running; CI requires them too, and
+  runs WebKit in its own job, in the image of Playwright
 - `pnpm production`, `pnpm production:test`: the production setup on this computer, and the
   end-to-end tests against it. See [docs/production.md](docs/production.md)
 - `pnpm production:check <site>`: checks the real server from the outside. Never write its

@@ -10,6 +10,9 @@ process.loadEnvFile(fileURLToPath(new URL("../.env.example", import.meta.url)));
 /** The address of the production setup, when it is what is tested. See scripts/production.mjs. */
 const PRODUCTION = process.env.E2E_PRODUCTION;
 
+/** The CI runs it in another machine, with what it needs from the system. */
+const WITH_WEBKIT = !process.env.E2E_WITHOUT_WEBKIT;
+
 const RUNS_ALONE = /@alone/;
 // What each person of the group needs, whatever their browser is.
 const ANY_ENGINE = /@engines/;
@@ -26,6 +29,14 @@ const chromium = {
       ...(PRODUCTION ? ["--ignore-certificate-errors"] : []),
     ],
   },
+};
+
+/** Without video: this WebKit has no WebRTC on every system. */
+const webkit: Project = {
+  name: "webkit",
+  testMatch: ["create-room.spec.ts", "ui.spec.ts"],
+  grepInvert: /@video/,
+  use: devices["iPhone 15"],
 };
 
 /** After everything, because it blocks who tests, stops services and reads all the logs. */
@@ -78,19 +89,13 @@ export default defineConfig({
         },
       },
     },
-    {
-      // Without video: this WebKit has no WebRTC on every system.
-      name: "webkit",
-      testMatch: ["create-room.spec.ts", "ui.spec.ts"],
-      grepInvert: /@video/,
-      use: devices["iPhone 15"],
-    },
+    ...(WITH_WEBKIT ? [webkit] : []),
     {
       // After the others and one at a time. Many videos at once leave none for the other
       // tests, and browsers underestimate the network on a busy computer.
       name: "alone",
       grep: RUNS_ALONE,
-      dependencies: ["chromium", "firefox", "webkit"],
+      dependencies: ["chromium", "firefox", ...(WITH_WEBKIT ? ["webkit"] : [])],
       workers: 1,
       use: chromium,
     },
