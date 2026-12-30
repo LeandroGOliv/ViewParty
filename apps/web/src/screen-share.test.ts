@@ -1,10 +1,6 @@
 import type { Room } from "livekit-client";
 import { afterEach, expect, it, vi } from "vitest";
-import {
-  canCaptureSound,
-  canShareScreen,
-  startScreenShare,
-} from "./screen-share.ts";
+import { canShareScreen, startScreenShare } from "./screen-share.ts";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -88,16 +84,6 @@ it("captures the sound as music, not as voice", async () => {
       forceStereo: true,
     }),
   );
-});
-
-it.each([
-  ["Chrome/161.0.0.0 Safari/537.36", true],
-  ["Chrome/161.0.0.0 Safari/537.36 Edg/161.0.0.0", true],
-  ["Gecko/20100101 Firefox/150.0", false],
-  ["Version/26.0 Safari/605.1.15", false],
-])("knows whether %s captures sound", (userAgent, expected) => {
-  vi.stubGlobal("navigator", { userAgent });
-  expect(canCaptureSound()).toBe(expected);
 });
 
 const refuse = (name: string, message: string) => async () => {

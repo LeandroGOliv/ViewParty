@@ -133,3 +133,18 @@ test("a browser that cannot capture a screen still watches", async ({
   await share(await join(browser, code, "Ana"));
   await expectToPlay(screenOf(viewer, "Ana"));
 });
+
+test("the panel to share a screen fits a small window", async ({ browser }) => {
+  const page = await join(browser, await createRoom(), "Ana");
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.getByRole("button", { name: "Mostrar tela" }).click();
+
+  const panel = page.getByRole("dialog", { name: "Mostrar tela" });
+  await expect(panel).toBeInViewport({ ratio: 1 });
+  // Nothing is hidden behind a scroll bar.
+  const hidden = await panel.evaluate((element) => ({
+    across: element.scrollWidth - element.clientWidth,
+    down: element.scrollHeight - element.clientHeight,
+  }));
+  expect(hidden).toEqual({ across: 0, down: 0 });
+});
